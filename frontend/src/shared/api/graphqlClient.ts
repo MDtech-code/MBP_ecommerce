@@ -1,3 +1,4 @@
+// src/shared/api/graphqlClient.ts
 import { ApolloClient, InMemoryCache, createHttpLink } from "@apollo/client";
 import { API_BASE_URL } from "@shared/config";
 
