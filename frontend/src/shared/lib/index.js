@@ -10,7 +10,14 @@ export {
   hasAuthToken,
   getAuthToken,
 } from "./authToken";
-export {getCookie} from './cookies';
+
+export {
+  COOKIE_NAMES,
+  getCookie,
+  getJsonCookie,
+  setCookie,
+  clearCookie,
+} from "./cookies";
 
 export { getMediaUrl } from "./media";
 
