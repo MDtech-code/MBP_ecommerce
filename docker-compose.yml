@@ -4,7 +4,7 @@ services:
   backend:
     build:
       context: .
-      dockerfile: /backend/Dockerfile
+      dockerfile: backend/Dockerfile
     container_name: django_MBP_backend
     command: python manage.py runserver_plus --cert-file /app/certs/localhost.pem --key-file /app/certs/localhost-key.pem 0.0.0.0:8000
     
