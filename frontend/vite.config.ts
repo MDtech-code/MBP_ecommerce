@@ -5,40 +5,33 @@ import { fileURLToPath } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
-
-
-
+import { defineConfig, loadEnv, type ServerOptions } from "vite";
 
 import { aliases } from "./config/aliases";
 
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const __dirname: string = path.dirname(fileURLToPath(import.meta.url));
 console.log(__dirname);
 
 // In Docker, SSL certs are mounted at /app/certs; locally they live in the repo root.
-const isDocker = fs.existsSync("/app/certs");
+const isDocker: boolean = fs.existsSync("/app/certs");
 console.log("isDocker =", isDocker);
-const certsDir = isDocker ? "/app/certs" : path.resolve(__dirname, "../certs");
+const certsDir: string = isDocker ? "/app/certs" : path.resolve(__dirname, "../certs");
 
-
-const httpsConfig = fs.existsSync(`${certsDir}/localhost-key.pem`)
+const httpsConfig: ServerOptions["https"] = fs.existsSync(`${certsDir}/localhost-key.pem`)
   ? {
       key: fs.readFileSync(`${certsDir}/localhost-key.pem`),
       cert: fs.readFileSync(`${certsDir}/localhost.pem`),
     }
-  : false;
+  : undefined;
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const apiTarget = env.VITE_API_ORIGIN || "https://localhost:8000";
+  const apiTarget: string = env.VITE_API_ORIGIN || "https://localhost:8000";
   console.log("apiTarget =", apiTarget);
 
   return {
     plugins: [react(), tailwindcss()],
     resolve: { alias: aliases },
-
-    
 
     // ── Dev Server ──────────────────────────────────────────────────────────
     server: {
@@ -55,7 +48,6 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: true,
         },
-        
         "/media": {
           target: apiTarget,
           changeOrigin: true,

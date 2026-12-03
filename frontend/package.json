@@ -14,7 +14,7 @@
     "lint": "eslint .",
     "lint:fsd": "node scripts/verify-fsd.js",
     "preview": "vite preview",
-    "pack": "repomix --include \"src/app/**,src/entities/**,src/features/**,src/pages/**,src/shared/**,src/widgets/**,tailwind.config.js,vite.config.js,index.html\" --ignore \"src/shared/assets/**,src/test/**\" --output repomix-output.txt"
+    "pack": "repomix --include \"src/app/**,src/entities/**,src/features/**,src/pages/**,src/shared/**,src/widgets/**,tailwind.config.js,vite.config.ts,index.html\" --ignore \"src/shared/assets/**,src/test/**\" --output repomix-output.txt"
   },
   "dependencies": {
     "@apollo/client": "^4.2.3",
