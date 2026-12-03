@@ -5,7 +5,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
 
 # Trust mkcert root CA
-COPY /certs/rootCA.pem /usr/local/share/ca-certificates/mkcert-rootCA.crt
+COPY certs/rootCA.pem /usr/local/share/ca-certificates/mkcert-rootCA.crt
 RUN update-ca-certificates
 
 RUN npm install -g npm@latest
