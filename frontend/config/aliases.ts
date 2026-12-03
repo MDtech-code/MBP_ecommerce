@@ -2,7 +2,7 @@
  * Single source of truth for Feature-Sliced Design (FSD) path aliases.
  * Consumed by Vite (vite.config.ts) and Vitest.
  * Keep in sync with `compilerOptions.paths` in jsconfig.json / tsconfig.json.
- */
+*/
 import { fileURLToPath } from "node:url";
 
 const FSD_LAYERS = [
