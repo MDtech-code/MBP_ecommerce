@@ -11,7 +11,7 @@ export default defineConfig({
     environment: "jsdom",
     environmentOptions: { jsdom: { url: "https://shop.example.test/" } },
     setupFiles: ["./src/app/config/test/setup.js"],
-    include: ["src/**/*.test.{js,jsx}"],
+    include: ["src/**/*.test.{js,jsx,ts,tsx}"],
     clearMocks: true,
     coverage: {
       provider: "v8",
