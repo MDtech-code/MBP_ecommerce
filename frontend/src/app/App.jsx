@@ -10,6 +10,7 @@ import { useAuthStore } from "@entities/user"
 import {ensureCsrfToken} from "@shared/api"
 import {useThemeStore} from "@shared/lib"
 import {useThemeSync} from "@shared/lib"
+import { LoadingScreen } from "@shared/ui"
 
 function AppContent() {
   useEffect(() => {
@@ -20,12 +21,8 @@ function AppContent() {
   useBootstrapAuth()
   useThemeSync();
   const isBootstrapping = useAuthStore((state) => state.isBootstrapping)
-  if (isBootstrapping) {
-    return (
-      <div className="min-h-screen bg-surface flex items-center justify-center">
-        <div className="text-gray-400 text-sm">Loading...</div>
-      </div>
-    )
+    if (isBootstrapping) {
+    return <LoadingScreen />
   }
 
   return <RouterProvider router={router} />
