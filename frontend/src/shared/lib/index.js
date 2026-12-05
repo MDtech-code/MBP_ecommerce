@@ -9,6 +9,9 @@ export {
   broadcastLogout,
   hasAuthToken,
   getAuthToken,
+  markSessionExists,
+  clearSessionMarker,
+  hasSessionMarker,
 } from "./authToken";
 
 export {

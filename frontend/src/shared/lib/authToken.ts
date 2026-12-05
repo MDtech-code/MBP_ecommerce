@@ -4,6 +4,20 @@
 
 import { api } from "@shared/api/client";
 
+
+export const HAD_SESSION_KEY = "mbp_had_session" as const;
+
+export const markSessionExists = (): void => {
+  localStorage.setItem(HAD_SESSION_KEY, "1");
+};
+
+export const clearSessionMarker = (): void => {
+  localStorage.removeItem(HAD_SESSION_KEY);
+};
+
+export const hasSessionMarker = (): boolean =>
+  localStorage.getItem(HAD_SESSION_KEY) !== null;
+
 export const AUTH_EVENT_KEY = "auth_event" as const;
 
 type AuthEventType = "LOGIN" | "LOGOUT";

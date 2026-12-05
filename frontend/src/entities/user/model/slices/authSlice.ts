@@ -2,7 +2,7 @@
 // Owns the user/auth flags; does not own the token (authToken.ts) or the
 // React Query cache. Types below mirror apps/accounts/serializers.py 1:1.
 
-import { setAuthToken, clearAuth, broadcastLogin, broadcastLogout, queryClient } from "@shared/lib";
+import { setAuthToken, clearAuth, broadcastLogin, broadcastLogout, queryClient , markSessionExists, clearSessionMarker} from "@shared/lib";
 import type { StateCreator } from "zustand";
 
 // Values from apps/common/choices/role.py (Role.CUSTOMER / Role.ADMIN).
@@ -86,6 +86,7 @@ export const createAuthSlice: StateCreator<AuthSlice, AuthStoreMiddleware, []> =
 
     login: (data) => {
       sessionStorage.removeItem("logged_out");
+      markSessionExists(); 
       setAuthToken(data.access);
       broadcastLogin();
       set(
@@ -105,6 +106,7 @@ export const createAuthSlice: StateCreator<AuthSlice, AuthStoreMiddleware, []> =
 
     logout: () => {
       sessionStorage.setItem("logged_out", "true");
+      clearSessionMarker(); 
       queryClient.cancelQueries();
       queryClient.clear();
       clearAuth();

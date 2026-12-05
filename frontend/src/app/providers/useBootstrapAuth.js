@@ -1,9 +1,9 @@
 
 import { useEffect } from "react";
 import { accountService } from "@shared/api";
-import { setAuthToken } from "@shared/lib";
+import { setAuthToken,clearAuth, hasSessionMarker, markSessionExists } from "@shared/lib";
 import { useAuthStore } from "@entities/user";
-import { clearAuth } from "@shared/lib";
+
 
 let bootstrapPromise = null;
 
@@ -22,6 +22,10 @@ export function useBootstrapAuth() {
       setBootstrapping(false);
       return;
     }
+    if (!hasSessionMarker()) {
+      setBootstrapping(false);
+      return;
+    }
 
     if (bootstrapPromise) {
       bootstrapPromise.finally(() => setBootstrapping(false));
@@ -30,12 +34,14 @@ export function useBootstrapAuth() {
 
     const restore = async () => {
       try {
+        console.log("jani ma kasa run ho gya ")
         const refreshResult = await accountService.bootstrap();
         const newAccessToken = refreshResult?.data?.access;
 
         if (!newAccessToken) return;
 
         setAuthToken(newAccessToken);
+        markSessionExists();
         try {
           const profileResult = await accountService.getProfile();
           setUser(profileResult.data);
