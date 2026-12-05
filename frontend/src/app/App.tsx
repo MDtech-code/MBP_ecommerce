@@ -1,6 +1,5 @@
-// src/app/App.jsx
-
-
+// App.tsx — app shell. While auth bootstrap runs, the branded LoadingScreen
+// covers the screen; then the router takes over.
 
 import { useEffect } from "react"
 import { RouterProvider } from "react-router-dom"
@@ -31,13 +30,3 @@ function AppContent() {
 export default function App() {
   return <AppContent />
 }
-
-
-
-
-
-
-
-
-
-
