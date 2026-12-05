@@ -4,7 +4,7 @@
 
 // model
 export { useAuthStore } from "./model/authStore";
-
+export * from "./model/types";
 // ui
 export { default as ProfileInfoRow } from "./ui/ProfileInfoRow";
 export { default as ProfileView } from "./ui/ProfileView";
