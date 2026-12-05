@@ -1,0 +1,151 @@
+// error-codes.ts — shared error-code vocabulary, mirrored 1:1 with
+// backend/apps/core/error_codes.py. Data contract only: no logic, no imports.
+// Sync rule: add backend codes here in the same commit; never delete a code
+// (comment it as deprecated instead). Changing a value is a breaking change.
+
+export const ErrorCode = {
+  // ── Authentication ────────────────────────────────────────────────────────
+  INVALID_CREDENTIALS: "invalid_credentials",
+  EMAIL_NOT_VERIFIED: "email_not_verified",
+  ACCOUNT_DISABLED: "account_disabled",
+  ACCOUNT_INACTIVE: "account_inactive",
+  SESSION_EXPIRED: "session_expired",
+  TOKEN_INVALID: "token_invalid",
+  TOKEN_EXPIRED: "token_expired",
+
+  // ── OTP / Security Verification ───────────────────────────────────────────
+  OTP_RESEND_COOLDOWN: "otp_resend_cooldown",
+  OTP_NOT_FOUND: "otp_not_found",
+  OTP_EXPIRED: "otp_expired",
+  OTP_INVALID: "otp_invalid",
+  OTP_ATTEMPTS_EXCEEDED: "otp_attempts_exceeded",
+  VERIFICATION_SESSION_INVALID: "verification_session_invalid",
+  VERIFICATION_SESSION_EXPIRED: "verification_session_expired",
+
+  // ── Social Auth ───────────────────────────────────────────────────────────
+  UNSUPPORTED_AUTH_PROVIDER: "unsupported_auth_provider",
+  INVALID_SOCIAL_TOKEN: "invalid_social_token",
+  AUTH_PROVIDER_UNREACHABLE: "auth_provider_unreachable",
+  SOCIAL_EMAIL_NOT_VERIFIED: "social_email_not_verified",
+  SOCIAL_EMAIL_MISSING: "social_email_missing",
+  // Value fixed from 'social login fail' — backend change lands in same commit.
+  SOCIAL_AUTH_FAILED: "social_auth_failed",
+
+  // ── Registration / Email ──────────────────────────────────────────────────
+  EMAIL_ALREADY_EXISTS: "email_already_exists",
+  EMAIL_INVALID_FORMAT: "email_invalid_format",
+
+  // ── User / Profile ────────────────────────────────────────────────────────
+  INVALID_FULL_NAME: "invalid_full_name",
+  INVALID_PHONE: "invalid_phone",
+  INVALID_DATE_OF_BIRTH: "invalid_date_of_birth",
+  INVALID_ADDRESS: "invalid_address",
+
+  // ── Password ──────────────────────────────────────────────────────────────
+  PASSWORD_TOO_WEAK: "password_too_weak",
+  PASSWORD_MISMATCH: "password_mismatch",
+  PASSWORD_SAME_AS_OLD: "password_same_as_old",
+
+  // ── File Upload ───────────────────────────────────────────────────────────
+  INVALID_IMAGE_SIZE: "invalid_image_size",
+  INVALID_IMAGE_TYPE: "invalid_image_type",
+
+  // ── Cart ──────────────────────────────────────────────────────────────────
+  CART_EMPTY: "cart_empty",
+  CART_QUANTITY_EXCEEDS_STOCK: "cart_quantity_exceeds_stock",
+
+  // ── Coupons ───────────────────────────────────────────────────────────────
+  COUPON_INVALID: "coupon_invalid",
+  COUPON_EXPIRED: "coupon_expired",
+  COUPON_ALREADY_USED: "coupon_already_used",
+  COUPON_LIMIT_REACHED: "coupon_limit_reached",
+  COUPON_NOT_APPLIED: "coupon_not_applied",
+
+  // ── Orders ────────────────────────────────────────────────────────────────
+  PRODUCT_UNAVAILABLE: "product_unavailable",
+  INSUFFICIENT_STOCK: "insufficient_stock",
+  PAYMENT_METHOD_UNAVAILABLE: "payment_method_unavailable",
+  ORDER_NOT_CANCELLABLE: "order_not_cancellable",
+
+  // ── Logistics ─────────────────────────────────────────────────────────────
+  ORDER_NOT_CONFIRMED: "order_not_confirmed",
+  SHIPMENT_ALREADY_EXISTS: "shipment_already_exists",
+  TRACKING_NUMBER_EXISTS: "tracking_number_exists",
+  INVALID_SHIPMENT_TRANSITION: "invalid_shipment_transition",
+  SHIPMENT_NOT_FOUND: "shipment_not_found",
+  ORDER_HAS_NO_SHIPMENT: "order_has_no_shipment",
+
+  // ── Logistics / Settlement ────────────────────────────────────────────────
+  SETTLEMENT_ALREADY_EXISTS: "settlement_exists",
+  SETTLEMENT_ALREADY_RECONCILED: "settlement_already_reconciled",
+  SHIPMENT_NOT_DELIVERED: "shipment_not_delivered",
+  SHIPMENT_ALREADY_SETTLED: "shipment_already_settled",
+
+  // ── Logistics / Courier ───────────────────────────────────────────────────
+  COURIER_API_NOT_CONFIGURED: "courier_api_not_configured",
+  COURIER_API_TIMEOUT: "courier_api_timeout",
+  COURIER_API_ERROR: "courier_api_error",
+
+  // ── Reviews ───────────────────────────────────────────────────────────────
+  ORDER_NOT_DELIVERED: "order_not_delivered",
+  REVIEW_ALREADY_EXISTS: "review_already_exists",
+  CANNOT_VOTE_OWN_REVIEW: "cannot_vote_own_review",
+  REVIEW_NOT_APPROVED: "review_not_approved",
+
+  // ── Returns ───────────────────────────────────────────────────────────────
+  RETURN_WINDOW_EXPIRED: "return_window_expired",
+  RETURN_ALREADY_EXISTS: "return_already_exists",
+  PHOTOS_REQUIRED: "photos_required",
+  RETURN_NOT_APPROVED: "return_not_approved",
+  REFUND_EXCEEDS_ORIGINAL: "refund_exceeds_original",
+
+  // ── Payments ──────────────────────────────────────────────────────────────
+  ORDER_NOT_PAYABLE: "order_not_payable",
+  INVALID_GATEWAY: "invalid_gateway",
+  PAYMENT_ALREADY_SUCCESS: "payment_already_success",
+  PAYMENT_GATEWAY_TIMEOUT: "payment_gateway_timeout",
+  PAYMENT_GATEWAY_ERROR: "payment_gateway_error",
+  PAYMENT_GATEWAY_NOT_CONFIGURED: "payment_gateway_not_configured",
+
+  // ── Wishlist ──────────────────────────────────────────────────────────────
+  WISHLIST_ITEM_ALREADY_EXISTS: "wishlist_item_already_exists",
+  WISHLIST_ITEM_NOT_FOUND: "wishlist_item_not_found",
+
+  // ── Top-level Category Codes (errors.code) ────────────────────────────────
+  // WHAT CLASS of error occurred. Frontend branches on these first,
+  // then reads non_fields.code for specifics.
+  VALIDATION_ERROR: "validation_error",
+  AUTHENTICATION_ERROR: "authentication_error",
+  PERMISSION_ERROR: "permission_error",
+  NOT_FOUND: "not_found",
+  METHOD_NOT_ALLOWED: "method_not_allowed",
+  CONFLICT_ERROR: "conflict_error",
+  RATE_LIMIT_EXCEEDED: "rate_limit_exceeded",
+  SERVER_ERROR: "server_error",
+
+  // ── Envelope-level families (errors.code) ─────────────────────────────────
+  // Emitted by the handler itself (apps/core/api/exceptions.py):
+  // _status_to_error_code() fallback families + a bare DomainError.
+  BAD_REQUEST: "bad_request",
+  DOMAIN_ERROR: "domain_error",
+  UNPROCESSABLE_ENTITY_ERROR: "unprocessable_entity_error",
+  PARSE_ERROR: "parse_error",
+  UNSUPPORTED_MEDIA_TYPE: "unsupported_media_type",
+  NOT_ACCEPTABLE: "not_acceptable",
+} as const;
+
+/** Mirror of non_fields.category values the backend handler emits. */
+export const NonFieldCategory = {
+  VALIDATION: "validation",
+  DOMAIN: "domain",
+  REQUEST: "request",
+  SYSTEM: "system",
+  UNEXPECTED: "unexpected",
+} as const;
+
+/** Union of every legal error-code string — derived, never hand-written. */
+export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+/** Union of every legal non_fields.category string. */
+export type NonFieldCategoryValue =
+  (typeof NonFieldCategory)[keyof typeof NonFieldCategory];
