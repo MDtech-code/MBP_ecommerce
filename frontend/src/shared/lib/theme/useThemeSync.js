@@ -6,5 +6,6 @@ export function useThemeSync() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
+    localStorage.setItem("mbp_theme", isDark ? "dark" : "light");
   }, [isDark]);
 }
