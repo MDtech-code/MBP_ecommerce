@@ -43,7 +43,7 @@ def verify_email(*, token_value: str) -> bool:
         token_value: UUID string submitted by the user.
 
     Raises:
-        DomainError: Token not found (400), expired (400), already used (400).
+        DomainError: Token not found (400), expired (400), already used while its user is still unverified (400).
         Exception:   Any unexpected error is logged and re-raised.
     """
 

@@ -1,35 +1,23 @@
-// src/hooks/account/useVerifyEmailPage.js
-import { useState, useEffect } from "react";
+// src/features/auth/model/useVerifyEmail.js
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useVerifyEmail, useResendVerification } from "../api/useAuthMutations";
-import { normalizeError } from "@shared/api"
-import {getCookie} from  "@shared/lib"
-
-// MODULE-LEVEL CACHE: Survives React 18 Strict Mode double-mounting!
-let activeToken = null;
-let activePromise = null;
-let cachedStatus = "idle"; // 'idle' | 'verifying' | 'success' | 'error'
-let cachedError = null;
+import { normalizeError } from "@shared/api";
+import { getCookie, clearCookie, COOKIE_NAMES } from "@shared/lib";
 
 export function useVerifyEmailPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-
-  const [email] = useState(() => getCookie("pending_verification_email") ?? "");
   const tokenFromUrl = searchParams.get("token");
 
-  const [autoStatus, setAutoStatus] = useState(() =>
-    activeToken === tokenFromUrl ? cachedStatus : "idle",
-  );
-  const [autoError, setAutoError] = useState(() =>
-    activeToken === tokenFromUrl ? cachedError : null,
+  
+  const [email] = useState(
+    () => getCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL) ?? "",
   );
 
   const {
-    mutateAsync: verifyEmailAsync,
     mutate: verifyEmail,
     isPending: isVerifyingMutation,
-    isError: isVerifyError,
     isSuccess: isVerifySuccess,
     error: verifyError,
   } = useVerifyEmail();
@@ -42,76 +30,42 @@ export function useVerifyEmailPage() {
     error: resendError,
   } = useResendVerification();
 
-  
+  // ── Auto-verify: fire once per token ─────────────────────────────────────
+  // The ref survives StrictMode's setup → cleanup → setup cycle (same
+  // instance), so the single-use token is POSTed exactly once.
+  const firedFor = useRef(null);
 
-  // AUTO-VERIFY EFFECT
   useEffect(() => {
-    console.log(tokenFromUrl)
-    if (!tokenFromUrl) return;
+    if (!tokenFromUrl || firedFor.current === tokenFromUrl) return;
+    firedFor.current = tokenFromUrl;
+    verifyEmail({ token: tokenFromUrl });
+  }, [tokenFromUrl, verifyEmail]);
 
-    // 1. If this exact token hasn't started verifying yet, start now!
-    if (activeToken !== tokenFromUrl) {
-      activeToken = tokenFromUrl;
-      cachedStatus = "verifying";
-      cachedError = null;
+  // ── Success: ONE place navigates, ONE place clears the cookie ───────────
+  useEffect(() => {
+    if (!isVerifySuccess) return;
+    // The email passenger's job is done — clear the real cookie we read.
+    clearCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL);
+    navigate("/login", {
+      replace: true, // Back never returns to a used-token URL
+      state: { message: "Email verified. You can now log in." },
+    });
+  }, [isVerifySuccess, navigate]);
 
-      setTimeout(() => {
-        setAutoStatus("verifying");
-      }, 0);
-
-      if (verifyEmailAsync) {
-        activePromise = verifyEmailAsync({ token: tokenFromUrl });
-      } else {
-        activePromise = new Promise((resolve, reject) => {
-          verifyEmail(
-            { token: tokenFromUrl },
-            { onSuccess: resolve, onError: reject },
-          );
-        });
-      }
-    }
-
-    // 2. Attach BOTH Mount 1 and Mount 2 to the exact same verification promise!
-    if (activePromise) {
-      activePromise
-        .then(() => {
-          cachedStatus = "success";
-          setAutoStatus("success");
-
-          // BULLETPROOF STORAGE CLEARING: Wipes from both session and local storage
-          localStorage.removeItem("pending_verification_email");
-
-          navigate("/login", {
-            state: { message: "Email verified. You can now log in." },
-          });
-        })
-        .catch((err) => {
-          cachedStatus = "error";
-          cachedError = err;
-          setAutoStatus("error");
-          setAutoError(err);
-        });
-    }
-  }, [tokenFromUrl, verifyEmailAsync, verifyEmail, navigate]);
-
-  // Manual resend handler
+  // ── Manual resend ────────────────────────────────────────────────────────
   const handleResend = () => {
-    
     if (!email || isResending) return;
-    resendVerification({ email});
+    resendVerification({ email });
   };
 
-  const effectiveVerifyError = isVerifyError ? verifyError : autoError;
-  const verifyNormalized = effectiveVerifyError
-    ? normalizeError(effectiveVerifyError)
-    : null;
-  const resendNormalized = isResendError ? normalizeError(resendError) : null;
-
+  // ── Message mapping (same normalize pipeline as before) ─────────────────
+  const verifyNormalized = verifyError ? normalizeError(verifyError) : null;
   const verifyErrorMsg =
     verifyNormalized?.errors?.non_fields?.message ??
     verifyNormalized?.message ??
     null;
 
+  const resendNormalized = isResendError ? normalizeError(resendError) : null;
   const resendErrorMsg =
     resendNormalized?.errors?.non_fields?.message ??
     resendNormalized?.message ??
@@ -121,18 +75,153 @@ export function useVerifyEmailPage() {
     ? "Verification email sent. Please check your inbox."
     : null;
 
-  const isVerifying = autoStatus === "verifying" || isVerifyingMutation;
-  const isSuccess = autoStatus === "success" || isVerifySuccess;
-
   return {
     email,
     tokenFromUrl,
-    isVerifying,
+    isVerifying: isVerifyingMutation,
     isResending,
-    isVerifySuccess: isSuccess,
+    isVerifySuccess,
     verifyErrorMsg,
     resendErrorMsg,
     resendSuccessMsg,
     handleResend,
   };
 }
+// // src/hooks/account/useVerifyEmailPage.js
+// import { useState, useEffect } from "react";
+// import { useNavigate, useSearchParams } from "react-router-dom";
+// import { useVerifyEmail, useResendVerification } from "../api/useAuthMutations";
+// import { normalizeError } from "@shared/api"
+// import {getCookie} from  "@shared/lib"
+
+// // MODULE-LEVEL CACHE: Survives React 18 Strict Mode double-mounting!
+// let activeToken = null;
+// let activePromise = null;
+// let cachedStatus = "idle"; // 'idle' | 'verifying' | 'success' | 'error'
+// let cachedError = null;
+
+// export function useVerifyEmailPage() {
+//   const navigate = useNavigate();
+//   const [searchParams] = useSearchParams();
+
+//   const [email] = useState(() => getCookie("pending_verification_email") ?? "");
+//   const tokenFromUrl = searchParams.get("token");
+
+//   const [autoStatus, setAutoStatus] = useState(() =>
+//     activeToken === tokenFromUrl ? cachedStatus : "idle",
+//   );
+//   const [autoError, setAutoError] = useState(() =>
+//     activeToken === tokenFromUrl ? cachedError : null,
+//   );
+
+//   const {
+//     mutateAsync: verifyEmailAsync,
+//     mutate: verifyEmail,
+//     isPending: isVerifyingMutation,
+//     isError: isVerifyError,
+//     isSuccess: isVerifySuccess,
+//     error: verifyError,
+//   } = useVerifyEmail();
+
+//   const {
+//     mutate: resendVerification,
+//     isPending: isResending,
+//     isError: isResendError,
+//     isSuccess: isResendSuccess,
+//     error: resendError,
+//   } = useResendVerification();
+
+  
+
+//   // AUTO-VERIFY EFFECT
+//   useEffect(() => {
+//     console.log(tokenFromUrl)
+//     if (!tokenFromUrl) return;
+
+//     // 1. If this exact token hasn't started verifying yet, start now!
+//     if (activeToken !== tokenFromUrl) {
+//       activeToken = tokenFromUrl;
+//       cachedStatus = "verifying";
+//       cachedError = null;
+
+//       setTimeout(() => {
+//         setAutoStatus("verifying");
+//       }, 0);
+
+//       if (verifyEmailAsync) {
+//         activePromise = verifyEmailAsync({ token: tokenFromUrl });
+//       } else {
+//         activePromise = new Promise((resolve, reject) => {
+//           verifyEmail(
+//             { token: tokenFromUrl },
+//             { onSuccess: resolve, onError: reject },
+//           );
+//         });
+//       }
+//     }
+
+//     // 2. Attach BOTH Mount 1 and Mount 2 to the exact same verification promise!
+//     if (activePromise) {
+//       activePromise
+//         .then(() => {
+//           cachedStatus = "success";
+//           setAutoStatus("success");
+
+//           // BULLETPROOF STORAGE CLEARING: Wipes from both session and local storage
+//           localStorage.removeItem("pending_verification_email");
+
+//           navigate("/login", {
+//             state: { message: "Email verified. You can now log in." },
+//           });
+//         })
+//         .catch((err) => {
+//           cachedStatus = "error";
+//           cachedError = err;
+//           setAutoStatus("error");
+//           setAutoError(err);
+//         });
+//     }
+//   }, [tokenFromUrl, verifyEmailAsync, verifyEmail, navigate]);
+
+//   // Manual resend handler
+//   const handleResend = () => {
+    
+//     if (!email || isResending) return;
+//     resendVerification({ email});
+//   };
+
+//   const effectiveVerifyError = isVerifyError ? verifyError : autoError;
+//   const verifyNormalized = effectiveVerifyError
+//     ? normalizeError(effectiveVerifyError)
+//     : null;
+//   const resendNormalized = isResendError ? normalizeError(resendError) : null;
+
+//   const verifyErrorMsg =
+//     verifyNormalized?.errors?.non_fields?.message ??
+//     verifyNormalized?.message ??
+//     null;
+
+//   const resendErrorMsg =
+//     resendNormalized?.errors?.non_fields?.message ??
+//     resendNormalized?.message ??
+//     null;
+
+//   const resendSuccessMsg = isResendSuccess
+//     ? "Verification email sent. Please check your inbox."
+//     : null;
+
+//   const isVerifying = autoStatus === "verifying" || isVerifyingMutation;
+//   const isSuccess = autoStatus === "success" || isVerifySuccess;
+
+//   return {
+//     email,
+//     tokenFromUrl,
+//     isVerifying,
+//     isResending,
+//     isVerifySuccess: isSuccess,
+//     verifyErrorMsg,
+//     resendErrorMsg,
+//     resendSuccessMsg,
+//     handleResend,
+//   };
+// }
