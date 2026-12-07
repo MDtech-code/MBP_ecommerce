@@ -22,7 +22,7 @@ export {
   clearCookie,
 } from "./cookies";
 
-export {useThemeStore,useThemeSync} from "./theme"
+export {useThemeSync,useThemeStore} from "./theme"
 
 
 export { getMediaUrl } from "./media";

@@ -1,39 +1,36 @@
 //! src/app/layouts/AuthLayout.jsx
 
-// react router import 
-import { Link, useLocation, Outlet } from "react-router-dom"
+// react router import
+import { Link, useLocation, Outlet } from "react-router-dom";
 
+// shared component import
+import { TrustBenefits } from "@shared/ui/TrustBenefits";
+import {} from "@shared/ui/";
+import { Logo } from "@shared/ui/Logo";
+import { auth_banner } from "@shared/assets";
+import { useThemeStore } from "@shared/lib";
+import { ThemeToggle } from "@shared/ui";
+// widgets components import
+import { AuthBrand } from "@widgets/auth";
 
-// shared component import 
-import { HeroBenefits } from "@shared/ui/HeroBenefits"
-import { Logo } from "@shared/ui/Logo"
-import {auth_banner} from "@shared/assets"
-import {useThemeStore} from "@shared/lib"
-import {ThemeToggle} from "@shared/ui"
-// widgets components import 
-import { AuthBrand } from "@widgets/auth"
-
-
-// auth pages branding text import 
-import { AUTH_BRAND_CONFIG } from "./authBrandConfig"
-
+// auth pages branding text import
+import { AUTH_BRAND_CONFIG } from "./authBrandConfig";
 
 export default function AuthLayout() {
-  const { pathname } = useLocation()
-  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const { pathname } = useLocation();
+  const normalizedPath =
+    pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const brandProps = AUTH_BRAND_CONFIG[normalizedPath];
-  
-if (import.meta.env.DEV && !brandProps) {
-  console.warn(`[AuthLayout] No brand config for "${normalizedPath}" — add it to authBrandConfig`);
-}
-  const {isDark} =useThemeStore();
 
-  
+  if (import.meta.env.DEV && !brandProps) {
+    console.warn(
+      `[AuthLayout] No brand config for "${normalizedPath}" — add it to authBrandConfig`,
+    );
+  }
+  const { isDark } = useThemeStore();
 
   return (
-
     <main className="h-full lg:h-screen w-full relative bg-surface dark:bg-dark font-sans select-none flex p-0 md:p-4 lg:p-6 lg:overflow-hidden">
-
       {/* Background Image */}
       <div className="hidden md:block absolute inset-0 w-full h-full z-0">
         <img
@@ -62,30 +59,30 @@ if (import.meta.env.DEV && !brandProps) {
       </div>
 
       {/* 3. Theme Toggle */}
-      <ThemeToggle/>
+      <ThemeToggle />
 
       {/* 4. Main Content Wrapper */}
       <div className="relative z-10 w-full min-h-screen lg:min-h-0 lg:h-full flex justify-center lg:justify-between items-center lg:items-stretch lg:gap-8">
-
         {/* LEFT COLUMN — Desktop only */}
         <div className="hidden lg:flex flex-1 flex-col justify-between py-6 pl-6 lg:pl-10">
           <div className="my-auto max-w-lg pr-4">
             <AuthBrand {...brandProps} />
           </div>
           <div className="mb-2">
-            <HeroBenefits direction="vertical" showDivider={false} />
+            <TrustBenefits direction="vertical" showDivider={false} />
           </div>
         </div>
 
         {/* RIGHT COLUMN — Form Card ──── */}
-        <div className="w-full md:h-auto lg:h-full md:max-w-md lg:max-w-none lg:w-120 xl:w-135
+        <div
+          className="w-full md:h-auto lg:h-full md:max-w-md lg:max-w-none lg:w-120 xl:w-135
                         bg-white dark:bg-[#0a0a0a]
                         md:rounded-4xl md:shadow-2xl
                         flex flex-col justify-center
                         px-6 sm:px-12 lg:px-14 py-10
                         lg:overflow-y-auto no-scrollbar
-                        shrink-0 z-20 md:my-16 lg:my-0">
-
+                        shrink-0 z-20 md:my-16 lg:my-0"
+        >
           {/* Mobile and Tablet Branding Header — hidden on desktop */}
           <div className="lg:hidden w-full flex flex-col items-center justify-center mb-6 shrink-0 mt-6 md:mt-0">
             <AuthBrand {...brandProps} />
@@ -98,5 +95,5 @@ if (import.meta.env.DEV && !brandProps) {
         </div>
       </div>
     </main>
-  )
+  );
 }
