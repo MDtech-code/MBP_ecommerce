@@ -1,2 +1,2 @@
-// src/shared/ui/HeroBenefits/index.js
+// src/shared/ui/TrustBenefits/index.js
 export { default as TrustBenefits } from "./TrustBenefits";

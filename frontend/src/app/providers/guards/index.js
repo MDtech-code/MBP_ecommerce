@@ -1,3 +1,3 @@
-// src/app/providers/guards/index.js — replace entire content with:
+// src/app/providers/guards/index.js 
 export { default as GuestRoute } from "./GuestRoute";
 export { default as ProtectedRoute } from "./ProtectedRoute";
