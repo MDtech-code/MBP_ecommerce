@@ -20,7 +20,12 @@ import { AUTH_BRAND_CONFIG } from "./authBrandConfig"
 
 export default function AuthLayout() {
   const { pathname } = useLocation()
-  const brandProps = AUTH_BRAND_CONFIG[pathname] || {}
+  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const brandProps = AUTH_BRAND_CONFIG[normalizedPath];
+  
+if (import.meta.env.DEV && !brandProps) {
+  console.warn(`[AuthLayout] No brand config for "${normalizedPath}" — add it to authBrandConfig`);
+}
   const {isDark} =useThemeStore();
 
   
