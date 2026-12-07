@@ -51,6 +51,7 @@ EMAIL_COOKIE_SETTINGS = {
 }
 
 def set_email_cookie(response, email: str) -> None:
+    """Attach the pending-verification email cookie — the frontend reads it on /verify-email."""
     
     response.set_cookie(
         EMAIL_COOKIE_NAME,

@@ -1,4 +1,15 @@
 # apps/accounts/services/registration.py
+
+"""
+Registration service — the transactional core of account creation.
+
+register_user() owns the atomic boundary: user + profile + cart +
+verification token are created together or not at all. Email dispatch
+happens AFTER commit (Phase 2) so a Celery outage can never roll back
+an account. Duplicate emails are defended twice: an explicit selector
+check plus an IntegrityError race net — both raise ConflictError
+(409, category domain).
+"""
 from __future__ import annotations
 
 import logging
@@ -21,6 +32,15 @@ def register_user(
     full_name: str,
     password: str,
 ) -> "User":
+
+    """
+    Create user + profile + cart + verification token atomically,
+    then dispatch the verification email.
+
+    Raises:
+        ConflictError: email already taken (selector check, or
+            IntegrityError race net).
+    """
     
     email = email.lower().strip()
     full_name = " ".join(full_name.strip().split())

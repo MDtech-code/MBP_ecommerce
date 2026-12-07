@@ -36,6 +36,12 @@ logger = logging.getLogger(__name__)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class User(AbstractBaseUser, PermissionsMixin):
+    """
+    Auth user: email is the login identifier (USERNAME_FIELD).
+    Personal data lives in UserProfile, addresses in UserAddress.
+    Created only via register_user() (services) or create_superuser().
+    is_verified gates login until email verification completes.
+    """
     
     email = models.EmailField(
         _("email address"),

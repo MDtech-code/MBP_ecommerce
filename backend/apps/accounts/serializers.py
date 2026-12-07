@@ -25,6 +25,14 @@ logger = logging.getLogger(__name__)
 #! ─── Registration Serializer ──────────────────────────────────────────────────
 
 class RegisterSerializer(serializers.Serializer):
+    """
+    Registration payload contract.
+
+    Field validation delegates to apps.accounts.validators (registry codes).
+    Cross-field: passwords must match — emits a confirm_password field error
+    with code PASSWORD_MISMATCH. On success confirm_password is popped
+    before the service call (it is never persisted).
+    """
     
     full_name = serializers.CharField(
         max_length=255,

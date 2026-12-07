@@ -30,6 +30,17 @@ _PURPOSE_LABELS: dict[str, str] = {
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
 @require_user('Verification email')
 def send_verification_email_task(self, user: User, token: str) -> None:
+    """
+    Send the email-verification link to a newly registered user.
+
+    Args:
+        user:  User instance whose email gets the link.
+        token: UUID string of the EmailVerificationToken.
+
+    Retry:
+        Up to 3 times, 60 s apart. Token expiry (24 h) handles cleanup;
+        the user can always request a resend.
+    """
     
     verify_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
     try:
