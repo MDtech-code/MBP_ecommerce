@@ -4,9 +4,7 @@ import { createBrowserRouter } from "react-router-dom"
 
 // Layouts
 
-import { DashboardLayout } from "../layouts"
-import { AuthLayout }      from "../layouts"
-import { RootLayout }      from "../layouts"
+import { DashboardLayout, AuthLayout, RootLayout } from "../layouts";
 
 // Guards
 import ProtectedRoute from "./guards/ProtectedRoute"
