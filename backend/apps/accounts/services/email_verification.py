@@ -89,15 +89,23 @@ def verify_email(*, token_value: str) -> bool:
 
             #! Step 2b: Check already used
             if token_obj.is_used:
-                logger.warning(
-                    "Email verification failed — token already used",
-                    extra=log_context,
-                )
-                raise DomainError(
-                    "This verification token has already been used.",
-                    code=ErrorCode.TOKEN_INVALID,
-                    status_code=400,
-                )
+                    # Consumed token, but if its user is already verified the goal was
+                    # achieved — treat repeat clicks, retries and lost responses as success.
+                    if token_obj.user.is_verified:
+                        logger.info(
+                            "Email verification — token already used, user already verified (idempotent success)",
+                            extra=log_context,
+                        )
+                        return False
+                    logger.warning(
+                        "Email verification failed — token already used",
+                        extra=log_context,
+                    )
+                    raise DomainError(
+                        "This verification token has already been used.",
+                        code=ErrorCode.TOKEN_INVALID,
+                        status_code=400,
+                    )
 
             #! Step 2c: Already verified 
             if user.is_verified:
@@ -188,6 +196,7 @@ def resend_verification(*, email: str) -> None:
             "Resend verification — user already verified (silent no-op)",
             extra=log_context,
         )
+        return
         
 
     # ── Create token + dispatch ────────────────────────────────────────────────
