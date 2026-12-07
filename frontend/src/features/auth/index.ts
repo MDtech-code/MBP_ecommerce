@@ -1,5 +1,9 @@
+// src/features/auth/index.ts
+
 export * from "./api/useAuthMutations";
 export * from "./register";
+
+export type { RegisterFormValues } from "./register/model/useRegisterForm";
 
 export { useChangePasswordForm } from "./model/useChangePasswordForm";
 export { useForgotPasswordForm } from "./model/useForgotPasswordForm";
@@ -20,6 +24,3 @@ export { useConfirmEmailChangeForm } from "./model/useConfirmEmailChange";
 export { useSecurityGate } from "./model/useSecurityGate";
 export { useOTPEntryForm } from "./model/useOTPEntryForm";
 export { useNewEmailOTPForm } from "./model/useNewEmailOTPForm";
-
-
-

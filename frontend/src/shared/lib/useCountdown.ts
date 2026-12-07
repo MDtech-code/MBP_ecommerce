@@ -1,8 +1,18 @@
 import { useState, useEffect } from "react";
 
-export function useCountdown(targetIso) {
+export interface CountdownResult {
+  secondsLeft: number;
+  isActive: boolean;
+  formatted: string;
+}
+
+export function useCountdown(
+  targetIso: string | null | undefined,
+): CountdownResult {
   const [prevTargetIso, setPrevTargetIso] = useState(targetIso);
-  const [secondsLeft, setSecondsLeft] = useState(() => _secondsUntil(targetIso));
+  const [secondsLeft, setSecondsLeft] = useState<number>(() =>
+    _secondsUntil(targetIso),
+  );
 
   if (targetIso !== prevTargetIso) {
     setPrevTargetIso(targetIso);
@@ -30,7 +40,7 @@ export function useCountdown(targetIso) {
   };
 }
 
-const _secondsUntil = (targetIso) => {
+const _secondsUntil = (targetIso: string | null | undefined): number => {
   if (!targetIso) return 0;
   const target = new Date(targetIso).getTime();
   return Number.isFinite(target)

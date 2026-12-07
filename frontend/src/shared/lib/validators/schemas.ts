@@ -1,0 +1,28 @@
+// schemas.ts — which rules apply to which field. registerSchema is a
+// function because confirm_password's rule needs the current password.
+
+import {
+  required,
+  emailFormat,
+  fullName,
+  strongPassword,
+  matchesField,
+  pakistaniPhone,
+} from "./rules";
+import type { Rule, FieldRules } from "./rules";
+
+export const registerSchema = (form: { password: string }): FieldRules => ({
+  full_name: [required, fullName],
+  email: [required, emailFormat],
+  password: [required, strongPassword],
+  confirm_password: [required, matchesField(form.password)],
+});
+
+export const loginSchema: FieldRules = {
+  email: [required, emailFormat],
+  password: [required],
+};
+
+export const phoneSchema: FieldRules = {
+  phone: [required, pakistaniPhone],
+};

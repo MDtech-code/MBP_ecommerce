@@ -1,23 +1,59 @@
-// shared/ui/Toast.jsx
+// Toast.tsx — auto-dismissing toast with pause-on-hover and a progress bar.
+// Variants: error / success / info.
 
 import { useEffect, useRef, useState } from "react";
-import {
-  
-  CircleAlert,
-  CircleCheck,
-  Info,
-} from "lucide-react";
+import type { ReactNode } from "react";
+import { CircleAlert, CircleCheck, Info } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
-const DURATION = 3000;
+type ToastType = "error" | "success" | "info";
 
+interface ToastVariant {
+  role: "alert" | "status";
+  icon: LucideIcon;
+  container: string;
+  progress: string;
+}
 
+const variantMap: Record<ToastType, ToastVariant> = {
+  error: {
+    role: "alert",
+    icon: CircleAlert,
+    container:
+      "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-neutral-900 dark:text-red-400",
+    progress: "bg-red-500",
+  },
+
+  success: {
+    role: "status",
+    icon: CircleCheck,
+    container:
+      "border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-neutral-900 dark:text-green-400",
+    progress: "bg-green-500",
+  },
+
+  info: {
+    role: "status",
+    icon: Info,
+    container:
+      "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-neutral-900 dark:text-blue-400",
+    progress: "bg-blue-500",
+  },
+};
+
+interface ToastProps {
+  type?: ToastType;
+  children: ReactNode;
+  onClose?: () => void;
+  duration?: number;
+}
 
 export default function Toast({
   type = "error",
   children,
   onClose,
-  duration = DURATION,
-}) {
+  duration = 3000,
+}: ToastProps) {
   const variant = variantMap[type];
   const Icon = variant.icon;
 
@@ -25,20 +61,20 @@ export default function Toast({
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(100);
 
-  const intervalRef = useRef(null);
-  const pausedRef = useRef(false)
-
-
+  // ReturnType<typeof setInterval> = whatever interval handle this
+  // environment produces (number in DOM, Timeout under node types).
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pausedRef = useRef(false);
 
   const handleMouseEnter = () => {
-    setPaused(true)
-    pausedRef.current = true   
-  }
+    setPaused(true);
+    pausedRef.current = true;
+  };
 
   const handleMouseLeave = () => {
-    setPaused(false)
-    pausedRef.current = false  
-  }
+    setPaused(false);
+    pausedRef.current = false;
+  };
 
   useEffect(() => {
     requestAnimationFrame(() => setVisible(true));
@@ -52,7 +88,7 @@ export default function Toast({
         const next = prev - step;
 
         if (next <= 0) {
-          clearInterval(intervalRef.current);
+          if (intervalRef.current) clearInterval(intervalRef.current);
 
           setVisible(false);
 
@@ -67,10 +103,10 @@ export default function Toast({
       });
     }, 30);
 
-    return () => clearInterval(intervalRef.current);
-  }, [ duration, onClose]);
-
-  
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [duration, onClose]);
 
   return (
     <div
@@ -118,7 +154,7 @@ export default function Toast({
           {children}
         </p>
 
-        
+
       </div>
 
       <div className="h-1 w-full bg-black/5 dark:bg-white/10">
@@ -133,33 +169,3 @@ export default function Toast({
     </div>
   );
 }
-
-
-
-
-
-const variantMap = {
-  error: {
-    role: "alert",
-    icon: CircleAlert,
-    container:
-      "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-neutral-900 dark:text-red-400",
-    progress: "bg-red-500",
-  },
-
-  success: {
-    role: "status",
-    icon: CircleCheck,
-    container:
-      "border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-neutral-900 dark:text-green-400",
-    progress: "bg-green-500",
-  },
-
-  info: {
-    role: "status",
-    icon: Info,
-    container:
-      "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-neutral-900 dark:text-blue-400",
-    progress: "bg-blue-500",
-  },
-};
