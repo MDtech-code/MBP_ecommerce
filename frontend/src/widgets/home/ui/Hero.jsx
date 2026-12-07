@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { Container,HeroBenefits } from "@shared/ui"
+import { Container,TrustBenefits } from "@shared/ui"
 
 import {heroSectionImage} from "@shared/assets"
 export default function Hero() {
@@ -33,7 +33,7 @@ export default function Hero() {
               <ArrowRight size={18} />
             </button>
 
-            <HeroBenefits direction="horizontal" showDivider />
+            <TrustBenefits direction="horizontal" showDivider />
           </div>
 
           {/* RIGHT IMAGE */}
