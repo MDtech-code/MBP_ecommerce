@@ -9,7 +9,7 @@ from apps.accounts.tasks import send_welcome_email_task
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 
-logger = logging.getLogger("apps.accounts")
+logger = logging.getLogger(__name__)
 
 
 def verify_email(*, token_value: str) -> bool:
