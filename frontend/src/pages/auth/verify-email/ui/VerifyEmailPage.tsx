@@ -1,40 +1,35 @@
-// src/pages/auth/VerifyEmail.jsx
-
+// src/pages/auth/verify-email/ui/VerifyEmailPage.tsx
 import { Link } from "react-router-dom"
 import { MailCheck } from "lucide-react"
 
-import { AuthIconBadge } from "@widgets/auth"
+import { AuthIconBadge, AuthPageHeader } from "@widgets/auth"
 import { AlertBanner } from "@shared/ui"
-import { useVerifyEmailPage } from "@features/auth"
-import {AuthPageHeader} from "@widgets/auth"
+import { useEmailVerification, useResendEmail } from "@features/auth"
 
 export default function VerifyEmailPage() {
   const {
-    email,
     tokenFromUrl,
     isVerifying,
+    isVerifySuccess,
+    verifyErrorMsg,
+  } = useEmailVerification()
+
+  const {
+    email,
     isResending,
     isCooldownActive,
     cooldownLabel,
-    isVerifySuccess,
-    verifyErrorMsg,
     resendErrorMsg,
     resendSuccessMsg,
     handleResend,
-  } = useVerifyEmailPage()
+  } = useResendEmail()
 
   const showVerifyingState = tokenFromUrl && !verifyErrorMsg
 
   return (
     <div className="text-center">
+      <AuthPageHeader title="Verify Your Email" />
 
-      
-      <AuthPageHeader
-  title="Verify Your Email"
-/>
-
-     
-      {/* ──  ─────────────────────────────────────────────────────── */}
       <div className="mt-6">
         <AuthIconBadge icon={MailCheck} badge="✓" />
       </div>
@@ -47,16 +42,13 @@ export default function VerifyEmailPage() {
         </p>
       ) : (
         <>
-         
-
-          {/* ── ─────────────────────────────────────────────────── */}
           {verifyErrorMsg && (
             <AlertBanner type="error" className="mt-5">
               {verifyErrorMsg} — Please request a new verification link below.
             </AlertBanner>
           )}
 
-                    {email ? (
+          {email ? (
             <p className="mt-5 text-gray-600 dark:text-gray-200 text-sm">
               We have sent a verification link to
               <br />
@@ -76,10 +68,7 @@ export default function VerifyEmailPage() {
             activate your account.
           </p>
 
-          
-
-          {/* ──  ─────────────────────────────────────────────────── */}
-                   {email && (
+          {email && (
             <>
               {resendSuccessMsg && (
                 <AlertBanner type="success" className="mt-4">

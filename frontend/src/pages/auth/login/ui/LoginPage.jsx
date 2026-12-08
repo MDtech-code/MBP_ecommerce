@@ -1,16 +1,18 @@
 // src/pages/login/Login.jsx
 
 import { Mail, Lock } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link,useLocation } from "react-router-dom"
 
-import { FormInput } from "@shared/ui"
-import { AlertBanner } from "@shared/ui"
+import { FormInput,Toast,AlertBanner } from "@shared/ui"
+
 import { SocialLogin } from "@features/auth"
 import { useLoginForm } from "@features/auth"
 import { ErrorCode } from "@shared/api"
 import {AuthPageHeader} from "@widgets/auth"
 
 export default function Login() {
+  const location = useLocation()
+  const successMessage = location.state?.message ?? null
   const {
     form,
     fieldErrors,
@@ -31,6 +33,7 @@ export default function Login() {
   title="Hello Again!"
   subtitle="Login to manage your account"
 />
+      {successMessage && <Toast type="success">{successMessage}</Toast>}
       {isResendSuccess && formErrorCode === ErrorCode.EMAIL_NOT_VERIFIED ? (
         <AlertBanner type="success" className="mt-4">
           Verification email sent. Please check your inbox.

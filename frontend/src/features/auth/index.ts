@@ -10,7 +10,8 @@ export { useForgotPasswordForm } from "./model/useForgotPasswordForm";
 export { useLoginForm } from "./model/useLoginForm";
 export { useLogoutForm } from "./model/useLogout";
 export { useResetPasswordForm } from "./model/useResetPasswordForm";
-export { useVerifyEmailPage } from "./model/useVerifyEmail";
+export { useEmailVerification } from "./verify-email/model/useEmailVerification";
+export { useResendEmail } from "./verify-email/model/useResendEmail";
 
 export { default as PasswordStrength } from "./ui/PasswordStrength";
 export { default as RequirementItem } from "./ui/RequirementItem";
