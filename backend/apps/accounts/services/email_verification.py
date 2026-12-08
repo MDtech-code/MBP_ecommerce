@@ -201,6 +201,7 @@ def resend_verification(*, email: str) -> None:
 
     # ── Create token + dispatch ────────────────────────────────────────────────
     try:
+        EmailVerificationToken.objects.filter(user=user, is_used=False).update(is_used=True)
         token_obj = EmailVerificationToken.objects.create(user=user)
         send_verification_email_task.delay(user.id, str(token_obj.token))
         logger.info(
