@@ -1,6 +1,6 @@
 # apps/accounts/utils/cookie_utils.py
 from __future__ import annotations
-
+from urllib.parse import quote 
 
 
 # ── Cookie configuration ───────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ def set_email_cookie(response, email: str) -> None:
     
     response.set_cookie(
         EMAIL_COOKIE_NAME,
-        str(email),
+        quote(email,safe=""),
         **EMAIL_COOKIE_SETTINGS,
     )
 

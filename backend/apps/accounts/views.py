@@ -231,7 +231,7 @@ class ResendVerificationView(BaseAPIView):
 
     def post(self, request: Request) -> Response:
         log_context = {"request_id": request.id}
-
+        print(request.data)
         serializer = self.serializer_class(data=request.data)
 
         if not serializer.is_valid():
