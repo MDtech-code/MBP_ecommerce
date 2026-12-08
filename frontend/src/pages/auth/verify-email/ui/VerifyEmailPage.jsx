@@ -14,6 +14,8 @@ export default function VerifyEmailPage() {
     tokenFromUrl,
     isVerifying,
     isResending,
+    isCooldownActive,
+    cooldownLabel,
     isVerifySuccess,
     verifyErrorMsg,
     resendErrorMsg,
@@ -54,13 +56,20 @@ export default function VerifyEmailPage() {
             </AlertBanner>
           )}
 
-          <p className="mt-5 text-gray-600 dark:text-gray-200 text-sm">
-            We have sent a verification link to
-            <br />
-            <span className="font-bold text-gray-900 dark:text-gray-300">
-              {email || "your email address"}
-            </span>
-          </p>
+                    {email ? (
+            <p className="mt-5 text-gray-600 dark:text-gray-200 text-sm">
+              We have sent a verification link to
+              <br />
+              <span className="font-bold text-gray-900 dark:text-gray-300">
+                {email}
+              </span>
+            </p>
+          ) : (
+            <p className="mt-5 text-gray-600 dark:text-gray-200 text-sm">
+              We can't find your pending-verification session — it may have
+              expired. Use the login link below instead.
+            </p>
+          )}
 
           <p className="mt-5 text-sm text-gray-500 dark:text-gray-300">
             Please check your inbox and click on the verification link to
@@ -70,28 +79,36 @@ export default function VerifyEmailPage() {
           
 
           {/* ──  ─────────────────────────────────────────────────── */}
-          {resendSuccessMsg && (
-            <AlertBanner type="success" className="mt-4">
-              {resendSuccessMsg}
-            </AlertBanner>
-          )}
-          {resendErrorMsg && (
-            <AlertBanner type="error" className="mt-4">
-              {resendErrorMsg}
-            </AlertBanner>
-          )}
+                   {email && (
+            <>
+              {resendSuccessMsg && (
+                <AlertBanner type="success" className="mt-4">
+                  {resendSuccessMsg}
+                </AlertBanner>
+              )}
+              {resendErrorMsg && (
+                <AlertBanner type="error" className="mt-4">
+                  {resendErrorMsg}
+                </AlertBanner>
+              )}
 
-          <button
-            onClick={handleResend}
-            disabled={isResending}
-            className="mt-8 w-full border border-primary text-primary py-3
-                       rounded-lg font-bold
-                       hover:bg-primary hover:text-white transition-colors
-                       disabled:opacity-60 disabled:cursor-not-allowed
-                       touch-manipulation"
-          >
-            {isResending ? "SENDING..." : "RESEND EMAIL"}
-          </button>
+              <button
+                onClick={handleResend}
+                disabled={isResending || isCooldownActive}
+                className="mt-8 w-full border border-primary text-primary py-3
+                           rounded-lg font-bold
+                           hover:bg-primary hover:text-white transition-colors
+                           disabled:opacity-60 disabled:cursor-not-allowed
+                           touch-manipulation"
+              >
+                {isResending
+                  ? "SENDING..."
+                  : isCooldownActive
+                    ? `WAIT ${cooldownLabel}`
+                    : "RESEND EMAIL"}
+              </button>
+            </>
+          )}
 
           <Link
             to="/login"
