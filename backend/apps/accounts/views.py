@@ -104,7 +104,7 @@ class RegisterView(BaseAPIView):
 
 
     permission_classes = [IsNotAuthenticated]
-    throttle_classes = [CustomAnonRateThrottle,RegisterEmailRateThrottle]
+    #throttle_classes = [CustomAnonRateThrottle,RegisterEmailRateThrottle]
     serializer_class = RegisterSerializer
 
     def post(self, request: Request) -> Response:

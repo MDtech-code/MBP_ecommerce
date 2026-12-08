@@ -10,18 +10,19 @@ export function useVerifyEmailPage() {
   const [searchParams] = useSearchParams();
   const tokenFromUrl = searchParams.get("token");
 
-  
+  // Mount-time snapshot: cookie expires after 15 min, but the page needs a
+  // stable value for display + resend after long waits.
   const [email] = useState(
     () => getCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL) ?? "",
   );
 
-  const {
-    mutate: verifyEmail,
-    isPending: isVerifyingMutation,
-    isSuccess: isVerifySuccess,
-    error: verifyError,
-  } = useVerifyEmail();
+  // Auto-verify uses the MUTATION PROMISE (mutateAsync), not observer state:
+  // StrictMode's cleanup evicts the observer from the in-flight mutation
+  // (query-core onUnsubscribe → removeObserver), so isSuccess never arrives.
+  // A promise can't be unsubscribed from its own work — it always delivers.
+  const { mutateAsync: verifyEmailAsync } = useVerifyEmail();
 
+  // Resend is button-driven → observer state is reliable here.
   const {
     mutate: resendVerification,
     isPending: isResending,
@@ -30,27 +31,30 @@ export function useVerifyEmailPage() {
     error: resendError,
   } = useResendVerification();
 
-  // ── Auto-verify: fire once per token ─────────────────────────────────────
-  // The ref survives StrictMode's setup → cleanup → setup cycle (same
-  // instance), so the single-use token is POSTed exactly once.
   const firedFor = useRef(null);
+  const [phase, setPhase] = useState("idle"); // 'idle' | 'verifying' | 'success' | 'error'
+  const [verifyErr, setVerifyErr] = useState(null);
 
+  // ── Auto-verify: fire once per token, outcome via the promise ───────────
   useEffect(() => {
     if (!tokenFromUrl || firedFor.current === tokenFromUrl) return;
     firedFor.current = tokenFromUrl;
-    verifyEmail({ token: tokenFromUrl });
-  }, [tokenFromUrl, verifyEmail]);
+    setPhase("verifying");
 
-  // ── Success: ONE place navigates, ONE place clears the cookie ───────────
-  useEffect(() => {
-    if (!isVerifySuccess) return;
-    // The email passenger's job is done — clear the real cookie we read.
-    clearCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL);
-    navigate("/login", {
-      replace: true, // Back never returns to a used-token URL
-      state: { message: "Email verified. You can now log in." },
-    });
-  }, [isVerifySuccess, navigate]);
+    verifyEmailAsync({ token: tokenFromUrl })
+      .then(() => {
+        setPhase("success");
+        clearCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL);
+        navigate("/login", {
+          replace: true,
+          state: { message: "Email verified. You can now log in." },
+        });
+      })
+      .catch((err) => {
+        setPhase("error");
+        setVerifyErr(err);
+      });
+  }, [tokenFromUrl, verifyEmailAsync, navigate]);
 
   // ── Manual resend ────────────────────────────────────────────────────────
   const handleResend = () => {
@@ -59,7 +63,7 @@ export function useVerifyEmailPage() {
   };
 
   // ── Message mapping (same normalize pipeline as before) ─────────────────
-  const verifyNormalized = verifyError ? normalizeError(verifyError) : null;
+  const verifyNormalized = verifyErr ? normalizeError(verifyErr) : null;
   const verifyErrorMsg =
     verifyNormalized?.errors?.non_fields?.message ??
     verifyNormalized?.message ??
@@ -78,15 +82,118 @@ export function useVerifyEmailPage() {
   return {
     email,
     tokenFromUrl,
-    isVerifying: isVerifyingMutation,
+    isVerifying: phase === "verifying",
     isResending,
-    isVerifySuccess,
+    isVerifySuccess: phase === "success",
     verifyErrorMsg,
     resendErrorMsg,
     resendSuccessMsg,
     handleResend,
   };
 }
+
+// // src/features/auth/model/useVerifyEmail.js
+// import { useEffect, useRef, useState } from "react";
+// import { useNavigate, useSearchParams } from "react-router-dom";
+// import { useVerifyEmail, useResendVerification } from "../api/useAuthMutations";
+// import { normalizeError } from "@shared/api";
+// import { getCookie, clearCookie, COOKIE_NAMES } from "@shared/lib";
+
+// export function useVerifyEmailPage() {
+//   const navigate = useNavigate();
+//   const [searchParams] = useSearchParams();
+//   const tokenFromUrl = searchParams.get("token");
+
+  
+//   const [email] = useState(
+//     () => getCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL) ?? "",
+//   );
+
+//   const {
+//     mutate: verifyEmail,
+//     isPending: isVerifyingMutation,
+//     isSuccess: isVerifySuccess,
+//     error: verifyError,
+//   } = useVerifyEmail();
+
+//   const {
+//     mutate: resendVerification,
+//     isPending: isResending,
+//     isError: isResendError,
+//     isSuccess: isResendSuccess,
+//     error: resendError,
+//   } = useResendVerification();
+
+//   // ── Auto-verify: fire once per token ─────────────────────────────────────
+//   // The ref survives StrictMode's setup → cleanup → setup cycle (same
+//   // instance), so the single-use token is POSTed exactly once.
+//   const firedFor = useRef(null);
+
+//   useEffect(() => {
+//     if (!tokenFromUrl || firedFor.current === tokenFromUrl) return;
+//     firedFor.current = tokenFromUrl;
+//     verifyEmail({ token: tokenFromUrl });
+//   }, [tokenFromUrl, verifyEmail]);
+
+//   // ── Success: ONE place navigates, ONE place clears the cookie ───────────
+//   useEffect(() => {
+//     if (!isVerifySuccess) return;
+//     // The email passenger's job is done — clear the real cookie we read.
+//     clearCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL);
+//     navigate("/login", {
+//       replace: true, // Back never returns to a used-token URL
+//       state: { message: "Email verified. You can now log in." },
+//     });
+//   }, [isVerifySuccess, navigate]);
+
+//   // ── Manual resend ────────────────────────────────────────────────────────
+//   const handleResend = () => {
+//     if (!email || isResending) return;
+//     resendVerification({ email });
+//   };
+
+//   // ── Message mapping (same normalize pipeline as before) ─────────────────
+//   const verifyNormalized = verifyError ? normalizeError(verifyError) : null;
+//   const verifyErrorMsg =
+//     verifyNormalized?.errors?.non_fields?.message ??
+//     verifyNormalized?.message ??
+//     null;
+
+//   const resendNormalized = isResendError ? normalizeError(resendError) : null;
+//   const resendErrorMsg =
+//     resendNormalized?.errors?.non_fields?.message ??
+//     resendNormalized?.message ??
+//     null;
+
+//   const resendSuccessMsg = isResendSuccess
+//     ? "Verification email sent. Please check your inbox."
+//     : null;
+
+//   return {
+//     email,
+//     tokenFromUrl,
+//     isVerifying: isVerifyingMutation,
+//     isResending,
+//     isVerifySuccess,
+//     verifyErrorMsg,
+//     resendErrorMsg,
+//     resendSuccessMsg,
+//     handleResend,
+//   };
+// }
+
+
+
+
+
+
+
+
+
+
+
+
+
 // // src/hooks/account/useVerifyEmailPage.js
 // import { useState, useEffect } from "react";
 // import { useNavigate, useSearchParams } from "react-router-dom";
