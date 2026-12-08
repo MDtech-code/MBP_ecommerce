@@ -26,3 +26,13 @@ def create_user_profile(user) -> "UserProfile":
 
 def create_verification_token(user) -> "EmailVerificationToken":
     return EmailVerificationToken.objects.create(user=user)
+
+
+def get_verification_token_with_user(token_value: str) -> "EmailVerificationToken | None":
+    """Return this token row with its user preloaded, or None if not found."""
+    return (
+        EmailVerificationToken.objects
+        .select_related("user")
+        .filter(token=token_value)
+        .first()
+    )

@@ -8,6 +8,7 @@ from apps.accounts.models import EmailVerificationToken
 from apps.accounts.tasks import send_welcome_email_task
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
+from apps.accounts.selectors.user_selectors import get_verification_token_with_user,get_user_by_email,create_verification_token
 
 logger = logging.getLogger(__name__)
 
@@ -56,11 +57,7 @@ def verify_email(*, token_value: str) -> bool:
 
             #! Step 1: Fetch token
             try:
-                token_obj = (
-                    EmailVerificationToken.objects
-                    .select_related("user")
-                    .get(token=token_value)
-                )
+                token_obj = get_verification_token_with_user(token_value)
             except EmailVerificationToken.DoesNotExist:
                 logger.warning(
                     "Email verification failed — token not found",
