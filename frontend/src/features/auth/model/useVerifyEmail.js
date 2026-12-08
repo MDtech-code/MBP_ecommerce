@@ -7,6 +7,10 @@ import { getCookie, clearCookie, COOKIE_NAMES, useCountdown } from "@shared/lib"
 
 const RESEND_COOLDOWN_MS = 60 * 1000;
 
+// How long the "Email verified! Redirecting..." beat stays visible
+// before we hop to /login. Purely a pacing decision — tune freely.
+const SUCCESS_HOLD_MS = 1200;
+
 export function useVerifyEmailPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -27,6 +31,9 @@ export function useVerifyEmailPage() {
   } = useResendVerification();
 
   const firedFor = useRef(null);
+  // True while the component is away from the screen — a hold that outlives
+  // the page must never navigate on behalf of a user who already left.
+  const disposed = useRef(false);
   const [phase, setPhase] = useState("idle"); // 'idle' = no outcome yet | 'success' | 'error'
   const [verifyErr, setVerifyErr] = useState(null);
 
@@ -39,12 +46,20 @@ export function useVerifyEmailPage() {
   // clean: the effect body contains ZERO setState — "verifying" is derived
   // in render below, so React never pays a cascading re-render here.
   useEffect(() => {
+
+    disposed.current = false;
     if (!tokenFromUrl || firedFor.current === tokenFromUrl) return;
     firedFor.current = tokenFromUrl;
 
     verifyEmailAsync({ token: tokenFromUrl })
       .then(() => {
-        setPhase("success");
+          setPhase("success");
+          // Beat 2: let the success text live for a moment — the story
+          // needs its middle, otherwise it's a jump-cut to /login.
+          return new Promise((resolve) => setTimeout(resolve, SUCCESS_HOLD_MS));
+        })
+      .then(() => {
+        if (disposed.current) return; 
         clearCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL);
         navigate("/login", {
           replace: true,
@@ -55,6 +70,10 @@ export function useVerifyEmailPage() {
         setPhase("error");
         setVerifyErr(err);
       });
+
+      return () => {
+      disposed.current = true;
+    };
   }, [tokenFromUrl, verifyEmailAsync, navigate]);
 
   // ── Derived UI state — no "verifying" state variable exists ──────────────
