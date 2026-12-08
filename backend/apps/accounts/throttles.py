@@ -1,18 +1,44 @@
 # apps/accounts/throttles.py
 from rest_framework.throttling import SimpleRateThrottle
 
+from apps.core.throttles import RateLimitInfoMixin
 
-class RegisterEmailRateThrottle(SimpleRateThrottle):
+
+class EmailRateThrottleBase(RateLimitInfoMixin, SimpleRateThrottle):
     """
-    Caps attempts against one target email, independent of source IP.
-    Runs alongside CustomAnonRateThrottle, not instead of it — this
-    closes the gap IP throttling can't: someone rotating IPs but
-    hammering the same email address.
+    Shared mechanism for per-email throttles on anonymous endpoints.
+
+    Throttles one target email regardless of source IP — closes the gap
+    IP throttling can't cover: attackers rotating IPs while hammering the
+    same email address.
+
+    DRY split: this base owns the KEY MECHANISM (email from the request
+    body → cache key); each subclass owns only its POLICY (scope → rate
+    in settings). Requests without a usable email return None here, so
+    this throttle skips them — they stay covered by the view's
+    CustomAnonRateThrottle (IP wall + meta.rateLimit).
+
+    RateLimitInfoMixin is included so a 429 raised by these throttles
+    carries its own meta.rateLimit.resetAt — the frontend resend
+    countdown reads exactly that value.
     """
-    scope = "register_email"
+
+    scope: str  # policy contract: every subclass must declare its scope
 
     def get_cache_key(self, request, view):
         email = (request.data.get("email") or "").strip().lower()
         if not email:
             return None
         return self.cache_format % {"scope": self.scope, "ident": email}
+
+
+class RegisterEmailRateThrottle(EmailRateThrottleBase):
+    """3 registrations per target email per day — registration spam wall."""
+
+    scope = "register_email"
+
+
+class ResendEmailRateThrottle(EmailRateThrottleBase):
+    """3 resends per target email per hour — junk-mail / SMTP-cost wall."""
+
+    scope = "resend_verification"

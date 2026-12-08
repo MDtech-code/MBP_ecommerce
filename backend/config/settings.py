@@ -201,6 +201,7 @@ REST_FRAMEWORK = {
         'anon': '1000/hour',
         'user': '1000/hour',
         "register_email": "3/day",
+         "resend_verification": "3/hour",
     },
     "NUM_PROXIES": 1,
     "EXCEPTION_HANDLER": "apps.core.api.exceptions.custom_exception_handler",
