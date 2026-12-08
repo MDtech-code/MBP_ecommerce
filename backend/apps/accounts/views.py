@@ -41,6 +41,7 @@ from .models import UserProfile
 from apps.accounts.serializers import (
     SendPhoneOTPSerializer,
     VerifyPhoneOTPSerializer,
+    SocialAuthSerializer
 )
 from apps.accounts.services.otp_service import send_phone_otp, verify_phone_otp
 from django.utils import timezone
@@ -1103,20 +1104,26 @@ class SocialAuthView(BaseAPIView):
 
     permission_classes = [IsNotAuthenticated]
     throttle_classes   = [AnonRateThrottle]
+    serializer_class   = SocialAuthSerializer
 
     def post(self, request: Request):
         log_context = {"request_id": getattr(request, "id", None)}
 
-        provider = request.data.get("provider", "").strip().lower()
-        token    = request.data.get("token", "").strip()
+        serializer = self.serializer_class(data=request.data)
 
-        if not provider or not token:
+        if not serializer.is_valid():
+            logger.warning(
+                "Social auth failed — invalid request data",
+                extra={**log_context, "errors": serializer.errors},
+            )
             return self.error_response(
-                message=_("Both 'provider' and 'token' fields are required."),
+                message=_("Invalid request."),
+                errors=serializer.errors,
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        
+        provider    = serializer.validated_data["provider"]
+        token       = serializer.validated_data["token"]
         strategy    = auth_strategy_registry.get(provider)
         social_data = strategy.authenticate(token)
         user        = login_or_register_social_user(social_data)

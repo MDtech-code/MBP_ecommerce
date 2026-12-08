@@ -4,16 +4,24 @@ from __future__ import annotations
 import logging
 
 from django.db import transaction
-from django.utils import timezone
+from urllib.parse import urlparse
 
-from apps.accounts.models import (
-    SocialAccount,
-    User,
-    UserProfile,
-)
-from apps.cart.models import Cart
+import requests
+
+from django.core.files.base import ContentFile
+
+from apps.accounts.models import User
+
 from apps.core.exceptions import DomainError
 from apps.core.error_codes import ErrorCode
+
+from apps.accounts.selectors.social_account_selectors import (
+    create_social_account,
+    get_social_account,
+)
+from apps.accounts.selectors.user_selectors import create_user_profile, get_user_by_email
+from apps.cart.selectors.cart import create_cart_for_user
+
 from apps.accounts.auth_strategies.base import SocialUserData
 from apps.accounts.services.avatar_sync import sync_provider_avatar
 
@@ -63,26 +71,11 @@ def login_or_register_social_user(social_data: SocialUserData) -> User:
         - No EmailVerificationToken created
         - No verification email sent
 
-    On SocialAccount fields:
-        access_token / refresh_token are now genuinely populated from
-        social_data (previously both strategies hardcoded these to "",
-        making the fields structurally present but functionally dead —
-        see auth_strategies/google.py and facebook.py, now updated to
-        capture the real provider token). These represent the OAuth
-        PROVIDER's tokens (for potential future calls to Google/Facebook
-        APIs on the user's behalf), not this app's own JWT access/refresh
-        tokens — those are issued separately by SocialAuthView via
-        RefreshToken.for_user() and have nothing to do with this model.
-
-        last_login_at has been REMOVED from SocialAccount — it was
-        redundant with User.last_login, which Django already updates
-        automatically via the user_logged_in signal (already dispatched
-        in LoginView, and now also in SocialAuthView — see that file).
-        Nothing in the codebase read SocialAccount.last_login_at for any
-        actual purpose; per-provider "last used" tracking is a real
-        feature but wasn't being used anywhere, so it was removed rather
-        than kept as unused scaffolding. Re-add it explicitly, with a
-        real consumer, if that feature is ever actually built.
+        Note:
+        SocialAccount.access_token / refresh_token store the OAuth
+        PROVIDER's tokens (for future provider-API calls on the user's
+        behalf) — NOT this app's own JWT pair, which SocialAuthView
+        issues separately via RefreshToken.for_user().
 
     Args:
         social_data: Normalized data from strategy layer.
@@ -101,15 +94,7 @@ def login_or_register_social_user(social_data: SocialUserData) -> User:
     }
 
     # ── Case 1: Returning social user ─────────────────────────────────────────
-    social_account = (
-        SocialAccount.objects
-        .filter(
-            provider=social_data.provider,
-            provider_id=social_data.provider_id,
-        )
-        .select_related("user")
-        .first()
-    )
+    social_account = get_social_account(social_data.provider, social_data.provider_id)
 
     if social_account:
         user = social_account.user
@@ -129,23 +114,12 @@ def login_or_register_social_user(social_data: SocialUserData) -> User:
         with transaction.atomic():
 
             # Case 2: Email already in system (registered via email/password)
-            user = User.objects.filter(email=social_data.email).first()
+            user = get_user_by_email(social_data.email)
 
             if user:
                 _assert_user_active(user)
 
-                SocialAccount.objects.create(
-                    user         = user,
-                    provider     = social_data.provider,
-                    provider_id  = social_data.provider_id,
-                    provider_email = social_data.email,
-                    is_provider_email_verified = social_data.is_provider_email_verified,
-                    avatar_url   = social_data.avatar_url,
-                    access_token = social_data.access_token,
-                    refresh_token = social_data.refresh_token,
-                    token_expires_at = social_data.token_expires_at,
-                    extra_data                = social_data.extra_data,
-                )
+                create_social_account(user, social_data)
                 logger.info(
                     "Social login — linked to existing email account",
                     extra={**log_context, "user_id": user.id},
@@ -159,20 +133,9 @@ def login_or_register_social_user(social_data: SocialUserData) -> User:
                     password   = None,
                     is_verified = social_data.is_verified,
                 )
-                UserProfile.objects.create(user=user)
-                Cart.objects.create(user=user)
-                SocialAccount.objects.create(
-                    user           = user,
-                    provider       = social_data.provider,
-                    provider_id    = social_data.provider_id,
-                    provider_email = social_data.email,
-                    is_provider_email_verified = social_data.is_provider_email_verified,
-                    avatar_url     = social_data.avatar_url,
-                    access_token   = social_data.access_token,
-                    refresh_token  = social_data.refresh_token,
-                    token_expires_at = social_data.token_expires_at,
-                    extra_data       = social_data.extra_data,
-                )
+                create_user_profile(user)
+                create_cart_for_user(user)
+                create_social_account(user, social_data)
                 is_new_user = True
                 logger.info(
                     "Social login — new user created",
@@ -195,9 +158,13 @@ def login_or_register_social_user(social_data: SocialUserData) -> User:
     # runs for Case 3; Case 2 (linking to an existing account) never
     # touches an existing user's UserProfile.avatar.
     if is_new_user and social_data.avatar_url:
-        sync_provider_avatar(
+        # sync_provider_avatar(
+        #     user_profile=user.profile,
+        #     avatar_url=social_data.avatar_url,
+        # )
+        _sync_provider_avatar(
             user_profile=user.profile,
-            avatar_url=social_data.avatar_url,
+            avatar_url=social_data.avatar_url
         )
 
     return user
@@ -217,6 +184,105 @@ def _assert_user_active(user: User) -> None:
             code=ErrorCode.ACCOUNT_INACTIVE,
             status_code=400,
         )
+
+
+# Guard against a provider URL redirecting somewhere unexpectedly large —
+# no legitimate OAuth provider avatar should exceed this.
+MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5MB
+
+ALLOWED_CONTENT_TYPES = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+}
+
+
+
+
+def _sync_provider_avatar(*, user_profile, avatar_url: str) -> bool:
+    """
+    Download a social provider's avatar URL and save it into
+    UserProfile.avatar (an ImageField — cannot be assigned a URL string
+    directly, which is why this exists rather than a one-line assignment).
+
+    Called ONLY on new-account creation (Case 3 in
+    login_or_register_social_user) — never on returning-user or
+    account-linking logins. A user's own uploaded avatar should never be
+    silently overwritten by their Google/Facebook photo on a later login;
+    if that behavior is ever wanted, it must be an explicit user action.
+
+    Failure here is non-fatal by design, same philosophy as
+    _dispatch_verification_email in the registration service — a failed
+    avatar download must never block account creation.
+
+    Args:
+        user_profile: The UserProfile instance to update.
+        avatar_url: URL from SocialUserData.avatar_url. May be empty
+            string (provider gave none) — handled as a no-op.
+
+    Returns:
+        True if the avatar was successfully downloaded and saved,
+        False otherwise (empty URL, download failure, invalid content
+        type, oversized response).
+    """
+    if not avatar_url:
+        return False
+
+    try:
+        response = requests.get(avatar_url, timeout=10, stream=True)
+    except requests.RequestException:
+        logger.warning(
+            "Avatar sync — failed to fetch provider avatar",
+            extra={"user_id": user_profile.user_id, "avatar_url": avatar_url},
+        )
+        return False
+
+    if response.status_code != 200:
+        logger.warning(
+            "Avatar sync — provider avatar URL returned non-200",
+            extra={
+                "user_id": user_profile.user_id,
+                "status_code": response.status_code,
+            },
+        )
+        return False
+
+    content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
+    extension = ALLOWED_CONTENT_TYPES.get(content_type)
+    if not extension:
+        logger.warning(
+            "Avatar sync — unexpected content type, skipping",
+            extra={"user_id": user_profile.user_id, "content_type": content_type},
+        )
+        return False
+
+    content_length = response.headers.get("Content-Length")
+    if content_length and int(content_length) > MAX_AVATAR_BYTES:
+        logger.warning(
+            "Avatar sync — provider avatar exceeds size limit, skipping",
+            extra={"user_id": user_profile.user_id, "content_length": content_length},
+        )
+        return False
+
+    # Content-Length header isn't always present/trustworthy — enforce
+    # the real limit while actually reading the body, not just trusting
+    # the header.
+    content = response.raw.read(MAX_AVATAR_BYTES + 1, decode_content=True)
+    if len(content) > MAX_AVATAR_BYTES:
+        logger.warning(
+            "Avatar sync — provider avatar body exceeded size limit, skipping",
+            extra={"user_id": user_profile.user_id},
+        )
+        return False
+
+    filename = f"{urlparse(avatar_url).netloc or 'social'}_avatar.{extension}"
+    user_profile.avatar.save(filename, ContentFile(content), save=True)
+
+    logger.info(
+        "Avatar sync — provider avatar saved",
+        extra={"user_id": user_profile.user_id},
+    )
+    return True
 # # apps/accounts/services/social_auth.py
 # from __future__ import annotations
 

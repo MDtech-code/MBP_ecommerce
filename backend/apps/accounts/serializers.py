@@ -13,6 +13,8 @@ from apps.core.mixins import TimestampFieldsMixin
 
 from .models import User, UserProfile,UserAddress,SecurityPurpose
 from .validators import validate_email_format,validate_full_name,validate_image_file,validate_pakistani_phone,validate_passwords_match,validate_strong_password
+from apps.accounts.auth_strategies.registry import auth_strategy_registry
+
 
 logger = logging.getLogger(__name__)
 
@@ -748,4 +750,46 @@ class VerifyPhoneOTPSerializer(serializers.Serializer):
     def validate_otp(self, value: str) -> str:
         if not value.strip().isdigit():
             raise serializers.ValidationError("OTP must be numeric.")
+        return value.strip()
+
+
+
+
+
+
+# ─── Social Auth ───────────────────────────────────────────────────────────────
+
+# Read at import time — Django loads URLconf (→ views → serializers) only AFTER
+# apps.ready() has filled the registry, so this tuple is always complete.
+# The registry is the ONE authority on supported providers; the serializer
+# just borrows its list, so the two can never disagree.
+SUPPORTED_SOCIAL_PROVIDERS = tuple(auth_strategy_registry.supported_providers)
+
+
+class SocialAuthSerializer(serializers.Serializer):
+    """
+    Validate a social authentication request.
+
+    Responsibility:
+        Field presence, provider slug, token format only.
+        Token verification happens in the strategy layer; user
+        resolution in the service layer.
+    """
+
+    provider = serializers.CharField(
+        error_messages={"blank": _("Provider is required.")}
+    )
+    token = serializers.CharField(
+        error_messages={"blank": _("Token is required.")}
+    )
+
+    def validate_provider(self, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in SUPPORTED_SOCIAL_PROVIDERS:
+            raise serializers.ValidationError(
+                _("'%(value)s' is not a supported authentication provider.") % {"value": value}
+            )
+        return normalized
+
+    def validate_token(self, value: str) -> str:
         return value.strip()
