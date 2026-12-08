@@ -7,7 +7,7 @@ from apps.core.exceptions import DomainError
 from apps.core.error_codes import ErrorCode
 from .base import BaseAuthStrategy
 
-logger = logging.getLogger("apps.accounts")
+logger = logging.getLogger(__name__)
 
 
 class AuthStrategyRegistry:

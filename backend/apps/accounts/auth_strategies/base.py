@@ -10,7 +10,7 @@ import requests
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 
-logger = logging.getLogger("apps.accounts")
+logger = logging.getLogger(__name__)
 
 
 @dataclass

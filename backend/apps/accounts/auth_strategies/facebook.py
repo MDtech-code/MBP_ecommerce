@@ -10,7 +10,7 @@ from apps.core.exceptions import DomainError
 from .base import BaseAuthStrategy, SocialUserData
 from .registry import auth_strategy_registry
 
-logger = logging.getLogger("apps.accounts")
+logger = logging.getLogger(__name__)
 
 FACEBOOK_DEBUG_TOKEN_URL = "https://graph.facebook.com/debug_token"
 FACEBOOK_USER_INFO_URL   = "https://graph.facebook.com/me"

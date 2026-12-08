@@ -17,7 +17,7 @@ from apps.core.error_codes import ErrorCode
 from apps.accounts.auth_strategies.base import SocialUserData
 from apps.accounts.services.avatar_sync import sync_provider_avatar
 
-logger = logging.getLogger("apps.accounts")
+logger = logging.getLogger(__name__)
 
 
 def login_or_register_social_user(social_data: SocialUserData) -> User:

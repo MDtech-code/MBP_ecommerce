@@ -8,7 +8,7 @@ from apps.core.exceptions import DomainError
 from .base import BaseAuthStrategy, SocialUserData
 from .registry import auth_strategy_registry
 
-logger = logging.getLogger("apps.accounts")
+logger = logging.getLogger(__name__)
 
 
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
