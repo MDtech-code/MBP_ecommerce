@@ -1,18 +1,27 @@
 // src/pages/login/Login.jsx
 
-import { Mail, Lock } from "lucide-react"
-import { Link,useLocation } from "react-router-dom"
+import { Mail, Lock } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
-import { FormInput,Toast,AlertBanner } from "@shared/ui"
+import { FormInput, Toast, AlertBanner } from "@shared/ui";
 
-import { SocialLogin } from "@features/auth"
-import { useLoginForm } from "@features/auth"
-import { ErrorCode } from "@shared/api"
-import {AuthPageHeader} from "@widgets/auth"
+import { SocialLogin } from "@features/auth";
+import { useLoginForm } from "@features/auth";
+import { ErrorCode } from "@shared/api";
+import { AuthPageHeader } from "@widgets/auth";
+import { useEffect, useState } from "react";
 
 export default function Login() {
-  const location = useLocation()
-  const successMessage = location.state?.message ?? null
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [successMessage] = useState(() => location.state?.message ?? null);
+
+  useEffect(() => {
+    if (!location.state?.message) return;
+    // replace (not push): the wiped entry takes the old one's place —
+    // Back never lands on a "message already consumed" duplicate.
+    navigate(location.pathname, { replace: true, state: null });
+  }, []);
   const {
     form,
     fieldErrors,
@@ -24,15 +33,15 @@ export default function Login() {
     handleResend,
     handleChange,
     handleSubmit,
-  } = useLoginForm()
+  } = useLoginForm();
 
   return (
     <div>
       {/* Desktop heading — hidden on mobile/tablet, AuthBrand handles those */}
       <AuthPageHeader
-  title="Hello Again!"
-  subtitle="Login to manage your account"
-/>
+        title="Hello Again!"
+        subtitle="Login to manage your account"
+      />
       {successMessage && <Toast type="success">{successMessage}</Toast>}
       {isResendSuccess && formErrorCode === ErrorCode.EMAIL_NOT_VERIFIED ? (
         <AlertBanner type="success" className="mt-4">
@@ -60,7 +69,6 @@ export default function Login() {
         </AlertBanner>
       ) : null}
 
-      
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
         <FormInput
           icon={Mail}
@@ -103,7 +111,6 @@ export default function Login() {
 
         <SocialLogin />
 
-        
         <button
           type="submit"
           disabled={isPending}
@@ -126,5 +133,5 @@ export default function Login() {
         </Link>
       </p>
     </div>
-  )
+  );
 }

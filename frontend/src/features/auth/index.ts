@@ -15,7 +15,7 @@ export { useResendEmail } from "./verify-email/model/useResendEmail";
 
 export { default as PasswordStrength } from "./ui/PasswordStrength";
 export { default as RequirementItem } from "./ui/RequirementItem";
-export { default as SocialLogin } from "./ui/SocialLogin";
+export { default as SocialLogin } from "./social-auth/ui/SocialLogin";
 
 export { useChangeEmailForm } from "./model/useChangeEmailForm";
 export { useDeleteAccountForm } from "./model/useDeleteAccountForm";
