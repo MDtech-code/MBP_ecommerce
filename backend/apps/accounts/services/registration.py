@@ -16,9 +16,10 @@ import logging
 from django.db import IntegrityError, transaction
 from apps.accounts.models import  User
 from apps.accounts.tasks import send_verification_email_task
-from apps.accounts.selectors.user_selectors import email_exists,create_user_profile,create_verification_token
+from apps.accounts.selectors.user_selectors import email_exists,create_user_profile
+from apps.accounts.selectors.token_selectors import create_verification_token
 from apps.cart.selectors.cart import create_cart_for_user
-from apps.core.error_codes import ErrorCode
+
 from apps.core.exceptions import DomainError,ConflictError
 from apps.common.utils.email_utils import mask_email
 
