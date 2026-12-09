@@ -34,7 +34,9 @@ from apps.accounts.utils.cookie_utils import (
     set_refresh_cookie,
     clear_refresh_cookie,
     set_email_cookie,
-    clear_email_cookie
+    clear_email_cookie,
+    set_session_refresh_cookie
+    
 )
 from apps.core.utils.csrf_cookie import clear_csrf_cookie
 from .models import UserProfile
@@ -315,6 +317,7 @@ class LoginView(BaseAPIView):
             password=serializer.validated_data["password"],
             ip_address=ip_address,
             user_agent=user_agent,
+            remember_me=serializer.validated_data.get("remember_me", False),
         )
 
         user = result["user"]
@@ -339,7 +342,10 @@ class LoginView(BaseAPIView):
             message=_("Login successful."),
         )
 
-        set_refresh_cookie(response, result["refresh"])
+        if result["remember_me"]:
+            set_refresh_cookie(response, result["refresh"])          # 7 days
+        else:
+            set_session_refresh_cookie(response, result["refresh"])  # tab close
         return response
 
 

@@ -65,3 +65,25 @@ def clear_email_cookie(response) -> None:
         EMAIL_COOKIE_NAME,
         path=EMAIL_COOKIE_SETTINGS["path"],
     )
+
+
+
+
+
+# Session variant: no Max-Age → browser deletes it when the tab closes.
+# "Remember me" unchecked means exactly this — session-lifetime login.
+SESSION_REFRESH_COOKIE_SETTINGS = {
+    "httponly": True,
+    "secure": True,
+    "samesite": "Lax",
+    "path": "/api/accounts/",
+}
+
+
+def set_session_refresh_cookie(response, refresh_token: str) -> None:
+    """Attach a session-lifetime refresh cookie (Remember me unchecked)."""
+    response.set_cookie(
+        REFRESH_COOKIE_NAME,
+        str(refresh_token),
+        **SESSION_REFRESH_COOKIE_SETTINGS,
+    )

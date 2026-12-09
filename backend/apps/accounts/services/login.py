@@ -22,6 +22,7 @@ def login_user(
     password: str,
     ip_address: str | None,
     user_agent: str,
+    remember_me: bool = False,
 ) -> dict[str, Any]:
     """
     Authenticate user and generate JWT tokens.
@@ -159,4 +160,5 @@ def login_user(
         "user": user,
         "access": str(refresh.access_token),
         "refresh": refresh,
+        "remember_me": remember_me,
     }

@@ -323,6 +323,10 @@ class LoginSerializer(serializers.Serializer):
         write_only=True,
         error_messages={"blank": _("Password is required.")},
     )
+    remember_me = serializers.BooleanField(
+        required=False,
+        default=False,
+    )
 
     def validate_email(self, value: str) -> str:
         return value.lower().strip()

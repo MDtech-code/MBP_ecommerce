@@ -7,12 +7,13 @@ from .cookie_utils import (
     clear_refresh_cookie,
     EMAIL_COOKIE_NAME,
     set_email_cookie,
+    set_session_refresh_cookie,
     clear_email_cookie
 )
 from .ip_utils import (
     get_client_ip,
     get_user_agent,
-    log_login_activity,
+
 )
 
 __all__ = [
