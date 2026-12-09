@@ -1,7 +1,7 @@
 // src/pages/login/Login.jsx
 
 import { Mail, Lock } from "lucide-react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import { FormInput, Toast, AlertBanner } from "@shared/ui";
 
@@ -9,24 +9,15 @@ import { SocialLogin } from "@features/auth";
 import { useLoginForm } from "@features/auth";
 import { ErrorCode } from "@shared/api";
 import { AuthPageHeader } from "@widgets/auth";
-import { useEffect, useState } from "react";
+
 
 export default function Login() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [successMessage] = useState(() => location.state?.message ?? null);
-
-  useEffect(() => {
-    if (!location.state?.message) return;
-    // replace (not push): the wiped entry takes the old one's place —
-    // Back never lands on a "message already consumed" duplicate.
-    navigate(location.pathname, { replace: true, state: null });
-  }, []);
   const {
     form,
-    fieldErrors,
+    mergedErrors,
     formError,
     formErrorCode,
+    successMessage,
     isPending,
     isResending,
     isResendSuccess,
@@ -34,7 +25,6 @@ export default function Login() {
     handleChange,
     handleSubmit,
   } = useLoginForm();
-
   return (
     <div>
       {/* Desktop heading — hidden on mobile/tablet, AuthBrand handles those */}
@@ -42,32 +32,40 @@ export default function Login() {
         title="Hello Again!"
         subtitle="Login to manage your account"
       />
+      {/* Flash: "Email verified..." — snapshot + wipe live in the hook */}
       {successMessage && <Toast type="success">{successMessage}</Toast>}
-      {isResendSuccess && formErrorCode === ErrorCode.EMAIL_NOT_VERIFIED ? (
-        <AlertBanner type="success" className="mt-4">
+
+     {/* Resend confirmation: one-shot action news → Toast (auto-dismisses) */}
+      {isResendSuccess && (
+        <Toast type="success">
           Verification email sent. Please check your inbox.
-        </AlertBanner>
-      ) : formError ? (
+        </Toast>
+      )}
+
+      {/* Error banner: one line, persistent — button lives OUTSIDE it */}
+      {formError && (
         <AlertBanner type="error" className="mt-4">
-          <p>{formError}</p>
-          {formErrorCode === ErrorCode.EMAIL_NOT_VERIFIED && (
-            <button
-              type="button"
-              onClick={handleResend}
-              disabled={isResending}
-              className="mt-2 min-h-11 py-1 text-xs font-bold underline
-                         text-red-700 dark:text-red-400
-                         hover:text-red-900 dark:hover:text-red-300
-                         disabled:opacity-50 disabled:cursor-not-allowed
-                         touch-manipulation"
-            >
-              {isResending
-                ? "Sending verification email..."
-                : "Resend verification email"}
-            </button>
-          )}
+          {formError}
         </AlertBanner>
-      ) : null}
+      )}
+      {formErrorCode === ErrorCode.EMAIL_NOT_VERIFIED && (
+        <div className="mt-2 flex justify-center">
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={isResending}
+            className="min-h-11 px-2 py-1 text-xs font-bold underline
+                       text-red-700 dark:text-red-400
+                       hover:text-red-900 dark:hover:text-red-300
+                       disabled:opacity-50 disabled:cursor-not-allowed
+                       touch-manipulation"
+          >
+            {isResending
+              ? "Sending verification email..."
+              : "Resend verification email"}
+          </button>
+        </div>
+      )}
 
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
         <FormInput
@@ -77,7 +75,7 @@ export default function Login() {
           placeholder="Email address"
           value={form.email}
           onChange={handleChange}
-          error={fieldErrors.email}
+          error={mergedErrors.email}
         />
 
         <FormInput
@@ -87,13 +85,16 @@ export default function Login() {
           placeholder="Password"
           value={form.password}
           onChange={handleChange}
-          error={fieldErrors.password}
+          error={mergedErrors.password}
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="flex items-center space-x-2 text-sm text-gray-700 dark:text-gray-300 min-h-11 cursor-pointer group select-none">
             <input
               type="checkbox"
+              name="remember_me"
+              checked={form.remember_me}
+              onChange={handleChange}
               className="form-checkbox text-primary rounded border-gray-300 dark:border-gray-600 dark:bg-[#121212] focus:ring-primary/50 cursor-pointer"
             />
             <span className="group-hover:text-gray-900 dark:group-hover:text-white transition-colors">
