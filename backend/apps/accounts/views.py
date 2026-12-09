@@ -260,7 +260,7 @@ class ResendVerificationView(BaseAPIView):
     
 
 
-# ─── Login ─────────────────────────────────────────────────────────────────────
+#! ─── Login ─────────────────────────────────────────────────────────────────────
 
 class LoginView(BaseAPIView):
     """
@@ -419,9 +419,11 @@ class TokenRefreshView(BaseAPIView):
 
     Errors:
         400 — No cookie, token invalid, token expired, user deleted.
+        429 — Per-IP rate limit (meta.rateLimit carries resetAt).
     """
 
     permission_classes = [AllowAny]
+    throttle_classes   = [CustomAnonRateThrottle]
 
     def post(self, request: Request) -> Response:
         log_context = {"request_id": request.id}

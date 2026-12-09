@@ -1,11 +1,9 @@
-# apps/accounts/services/auth.py
+# apps/accounts/services/token_refresh.py
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import Any
-
-
-from django.contrib.auth import get_user_model
 
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -15,67 +13,21 @@ from django.conf import settings
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 
+from apps.accounts.selectors.user_selectors import get_user_by_id
+
+logger = logging.getLogger(__name__)
 
 
-logger = logging.getLogger("apps.accounts")
-
-
-
-
-
-def logout_user(*, refresh_token: str | None, user) -> None:
-    """
-    Blacklist refresh token on logout.
-
-    Non-fatal by design:
-        Missing, expired, or already-invalid tokens are not errors.
-        Cookie is always cleared by the view regardless of outcome here.
-
-    Args:
-        refresh_token: Raw token string from cookie. None if cookie missing.
-        user:          Authenticated User instance from request.
-    """
-    log_context = {"user_id": user.id}
-
-    if not refresh_token:
-        logger.warning(
-            "Logout called with no refresh token cookie",
-            extra=log_context,
-        )
-        return
-
-    try:
-        token = RefreshToken(refresh_token)
-        token.blacklist()
-        logger.info(
-            "Refresh token blacklisted on logout",
-            extra=log_context,
-        )
-    except TokenError:
-        # Already expired or invalid — not an error condition.
-        # Cookie will still be cleared by view.
-        logger.warning(
-            "Logout called with already-invalid refresh token — "
-            "cookie will still be cleared",
-            extra=log_context,
-        )
-    except Exception:
-        # Unexpected failure — log but do not raise.
-        # Partial logout is better than broken auth state.
-        logger.exception(
-            "Unexpected error during token blacklist on logout",
-            extra=log_context,
-        )
-
-
-def refresh_access_token(
-    *,
-    refresh_token: str | None,
-) -> dict[str, Any]:
+def refresh_access_token(*, refresh_token: str | None) -> dict[str, Any]:
     """
     Validate refresh token and issue new access token.
 
     Handles optional token rotation if ROTATE_REFRESH_TOKENS is enabled.
+
+    Session classes:
+        The remember_me claim rides in the token. A remember-me login
+        rotates into another 7-day token (claim + lifetime re-applied);
+        a normal login stays at the settings default (1 day).
 
     Args:
         refresh_token: Raw token string from cookie.
@@ -87,9 +39,9 @@ def refresh_access_token(
             rotation_enabled: bool — True if rotation happened.
 
     Raises:
-        DomainError: No token provided (401).
-        DomainError: Token invalid or expired (401).
-        DomainError: User not found for token claim (401).
+        DomainError: No token provided (400).
+        DomainError: Token invalid or expired (400).
+        DomainError: User not found for token claim (400).
     """
     log_context = {}
 
@@ -133,27 +85,37 @@ def refresh_access_token(
             user_id = token["user_id"]
             log_context["user_id"] = user_id
 
-            UserModel = get_user_model()
-            user = UserModel.objects.get(id=user_id)
+            # Selector owns the query — None = user gone (deleted account).
+            user = get_user_by_id(user_id)
+
+            if user is None:
+                logger.error(
+                    "Token rotation failed — user not found for token claim",
+                    extra={"user_id": token.get("user_id")},
+                )
+                raise DomainError(
+                    "Session is no longer valid. Please log in again.",
+                    code=ErrorCode.TOKEN_INVALID,
+                    status_code=400,
+                )
 
             token.blacklist()
             new_refresh = RefreshToken.for_user(user)
+
+            # Preserve the session class: a remember-me login rotates into
+            # another 7-day token (claim re-applied); a normal login stays
+            # at the settings default (1 day).
+            if token.payload.get("remember_me"):
+                new_refresh["remember_me"] = True
+                new_refresh.set_lifetime(timedelta(days=7))
 
             logger.info(
                 "Refresh token rotated successfully",
                 extra=log_context,
             )
 
-        except UserModel.DoesNotExist:
-            logger.error(
-                "Token rotation failed — user not found for token claim",
-                extra={"user_id": token.get("user_id")},
-            )
-            raise DomainError(
-                "Session is no longer valid. Please log in again.",
-                code=ErrorCode.TOKEN_INVALID,
-                status_code=400,
-            )
+        except DomainError:
+            raise
 
         except Exception:
             # Rotation failed but new access token was already generated.

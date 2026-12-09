@@ -12,10 +12,8 @@ from .email_change import (
     request_email_change,
     
 )
-from .auth import (
-    logout_user,
-    refresh_access_token,
-)
+from .logout import (logout_user)
+from .token_refresh import (refresh_access_token)
 
 from .login import (login_user)
 from .profile import (

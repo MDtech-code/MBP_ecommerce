@@ -12,6 +12,10 @@ def get_user_by_email(email: str) -> User | None:
 
 
 
+def get_user_by_id(user_id: int) -> "User | None":
+    """Return the user with this primary key, or None if missing."""
+    return User.objects.filter(id=user_id).first()
+
 def email_exists(email: str, exclude_user_id: int | None = None) -> bool:
     """Return True if this email is already registered."""
     qs = User.objects.filter(email=email.lower().strip())

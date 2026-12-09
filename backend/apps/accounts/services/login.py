@@ -5,6 +5,7 @@ import logging
 from typing import Any
 
 from django.contrib.auth import authenticate
+from datetime import timedelta
 
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -39,6 +40,11 @@ def login_user(
         View extracts these before calling service and passes
         as plain strings — keeps service transport-agnostic
         and independently testable without HTTP context.
+        
+    Session classes:
+        remember_me=False → refresh lives the settings default (1 day).
+        remember_me=True  → refresh lives 7 days and carries the
+        remember_me claim; token rotation preserves the class.
 
     Flow:
         1. Authenticate credentials via Django authenticate()
@@ -140,6 +146,9 @@ def login_user(
     # ── Step 5: Generate JWT tokens ────────────────────────────────────────────
     try:
         refresh = RefreshToken.for_user(user)
+        if remember_me:
+            refresh["remember_me"] = True
+            refresh.set_lifetime(timedelta(days=7))
     except Exception:
         logger.exception(
             "Failed to generate JWT token during login",
