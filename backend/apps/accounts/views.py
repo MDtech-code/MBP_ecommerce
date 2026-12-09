@@ -286,7 +286,7 @@ class LoginView(BaseAPIView):
     """
 
     permission_classes = [IsNotAuthenticated]
-    throttle_classes   = [CustomAnonRateThrottle, LoginEmailRateThrottle]
+    #throttle_classes   = [CustomAnonRateThrottle, LoginEmailRateThrottle]
     serializer_class = LoginSerializer
 
     def post(self, request: Request) -> Response:

@@ -46,10 +46,9 @@ export default function Login() {
       {/* ORIGINAL error treatment — rethink queued: green banner on resend
           success, otherwise error banner with the resend button inside */}
       {isResendSuccess && formErrorCode === ErrorCode.EMAIL_NOT_VERIFIED ? (
-        <AlertBanner type="success" className="mt-4">
-          Verification email sent. Please check your inbox.
-        </AlertBanner>
-      ) : formError ? (
+        
+        <Toast type="success"> Verification email sent. Please check your inbox.</Toast>
+      ) : formError && !isResending ? (
         <AlertBanner type="error" className="mt-4">
           <p>{formError}</p>
           {formErrorCode === ErrorCode.EMAIL_NOT_VERIFIED && (
