@@ -327,7 +327,7 @@ class LoginSerializer(serializers.Serializer):
     def validate_email(self, value: str) -> str:
         return value.lower().strip()
 
-# ─── Email Verification ────────────────────────────────────────────────────────
+#! ─── Email Verification ────────────────────────────────────────────────────────
 
 class EmailVerificationSerializer(serializers.Serializer):
     """
@@ -346,7 +346,7 @@ class EmailVerificationSerializer(serializers.Serializer):
     )
 
 
-# ─── Resend Verification ───────────────────────────────────────────────────────
+#! ─── Resend Verification ───────────────────────────────────────────────────────
 
 class ResendVerificationSerializer(serializers.Serializer):
     """
@@ -757,7 +757,7 @@ class VerifyPhoneOTPSerializer(serializers.Serializer):
 
 
 
-# ─── Social Auth ───────────────────────────────────────────────────────────────
+#! ─── Social Auth ───────────────────────────────────────────────────────────────
 
 # Read at import time — Django loads URLconf (→ views → serializers) only AFTER
 # apps.ready() has filled the registry, so this tuple is always complete.
