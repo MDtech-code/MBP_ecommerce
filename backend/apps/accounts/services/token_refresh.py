@@ -107,7 +107,7 @@ def refresh_access_token(*, refresh_token: str | None) -> dict[str, Any]:
             # at the settings default (1 day).
             if token.payload.get("remember_me"):
                 new_refresh["remember_me"] = True
-                new_refresh.set_lifetime(timedelta(days=7))
+                new_refresh.set_exp(lifetime=timedelta(days=7))
 
             logger.info(
                 "Refresh token rotated successfully",

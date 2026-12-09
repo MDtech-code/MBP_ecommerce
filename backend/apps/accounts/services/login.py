@@ -148,7 +148,7 @@ def login_user(
         refresh = RefreshToken.for_user(user)
         if remember_me:
             refresh["remember_me"] = True
-            refresh.set_lifetime(timedelta(days=7))
+            refresh.set_exp(lifetime=timedelta(days=7))
     except Exception:
         logger.exception(
             "Failed to generate JWT token during login",
