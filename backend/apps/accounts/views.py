@@ -149,7 +149,7 @@ class RegisterView(BaseAPIView):
         
 
 
-# ─── Verify Email ──────────────────────────────────────────────────────────────
+#! ─── Verify Email ──────────────────────────────────────────────────────────────
 
 class VerifyEmailView(BaseAPIView):
     """
@@ -205,7 +205,7 @@ class VerifyEmailView(BaseAPIView):
         return response
 
 
-# ─── Resend Verification ───────────────────────────────────────────────────────
+#! ─── Resend Verification ───────────────────────────────────────────────────────
 
 class ResendVerificationView(BaseAPIView):
     """
@@ -1068,15 +1068,7 @@ class DeleteAccountView(BaseAPIView):
     
 '''
 
-# ─── Social login ─────────────────────────────────────────────────────
-
-
-
-
-
-
-
-
+#! ─── Social login ─────────────────────────────────────────────────────
 
 class SocialAuthView(BaseAPIView):
     """
