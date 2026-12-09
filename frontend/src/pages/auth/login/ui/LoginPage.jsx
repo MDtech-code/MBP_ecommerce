@@ -25,6 +25,8 @@ export default function Login() {
     isPending,
     isResending,
     isResendSuccess,
+    isResendCooldown,
+    resendCooldownLabel,
     isRateLimited,
     retryCountdown,
     handleBlur,
@@ -55,16 +57,18 @@ export default function Login() {
             <button
               type="button"
               onClick={handleResend}
-              disabled={isResending}
+              disabled={isResending || isResendCooldown}
               className="mt-2 min-h-11 py-1 text-xs font-bold underline
                          text-red-700 dark:text-red-400
                          hover:text-red-900 dark:hover:text-red-300
                          disabled:opacity-50 disabled:cursor-not-allowed
                          touch-manipulation"
             >
-              {isResending
+                            {isResending
                 ? "Sending verification email..."
-                : "Resend verification email"}
+                : isResendCooldown
+                  ? `Wait ${resendCooldownLabel}`
+                  : "Resend verification email"}
             </button>
           )}
         </AlertBanner>

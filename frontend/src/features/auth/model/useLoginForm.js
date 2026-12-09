@@ -12,6 +12,9 @@ export function useLoginForm() {
 
   const { mutate: login, isPending, isError, error,reset } = useLogin();
   const { mutate: resendVerification,isPending: isResending,isSuccess: isResendSuccess} = useResendVerification();
+  const [resendUnlockAt, setResendUnlockAt] = useState(null);
+  const { isActive: isResendCooldown, formatted: resendCooldownLabel } =
+    useCountdown(resendUnlockAt);
 
 
   // ── Flash message (verify-email passenger) ──
@@ -135,15 +138,34 @@ export function useLoginForm() {
     [login, navigate, isPending, isRateLimited, reset],
   );
 
-  const handleResend = useCallback(() => {
+    const handleResend = useCallback(() => {
     // Cookie passenger first (written at registration), typed email as fallback.
-    const email =getCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL) || formRef.current.email;
-    if (!email || isResending) return;
+    // NOTE: no reset() here on purpose — the page's ORIGINAL banner logic
+    // shows the green confirmation via formErrorCode === EMAIL_NOT_VERIFIED,
+    // which needs the login error to stay alive until the user leaves.
+    const email =
+      getCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL) || formRef.current.email;
+    if (!email || isResending || isResendCooldown) return;
 
     resendVerification(
-      { email }
+      { email },
+      {
+        onSuccess: () => {
+          // Politeness window: one send per minute — the server's
+          // resend_verification wall (3/hour) stays the real wall behind it.
+          setResendUnlockAt(new Date(Date.now() + 60 * 1000).toISOString());
+        },
+        onError: (err) => {
+          // 429 → the button counts down to the SERVER's unlock time
+          // (meta.rateLimit.resetAt), so clicks can never burn the bucket.
+          const resetAt = err?.response?.data?.meta?.rateLimit?.resetAt;
+          if (err?.response?.status === 429 && typeof resetAt === "string") {
+            setResendUnlockAt(resetAt);
+          }
+        },
+      },
     );
-  }, [isResending, resendVerification]);
+  }, [isResending, isResendCooldown, resendVerification]);
 
     return {
     form,
@@ -154,6 +176,8 @@ export function useLoginForm() {
     isPending,
     isResending,
     isResendSuccess,
+    isResendCooldown,
+    resendCooldownLabel,
     isRateLimited,
     retryCountdown,
     handleBlur,
