@@ -13,10 +13,11 @@ from .email_change import (
     
 )
 from .auth import (
-    login_user,
     logout_user,
     refresh_access_token,
 )
+
+from .login import (login_user)
 from .profile import (
     get_user_profile,
     update_user_profile,

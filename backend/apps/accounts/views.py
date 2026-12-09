@@ -24,7 +24,7 @@ from apps.core.permissions import IsNotAuthenticated
 from apps.core.timing import normalize_response_time
 from apps.common.utils.email_utils import mask_email
 from apps.core.throttles import CustomAnonRateThrottle,CustomUserRateThrottle
-from apps.accounts.throttles import RegisterEmailRateThrottle,ResendEmailRateThrottle
+from apps.accounts.throttles import RegisterEmailRateThrottle,ResendEmailRateThrottle,LoginEmailRateThrottle
 
 from apps.accounts.utils.ip_utils import (
     get_client_ip,
@@ -284,6 +284,7 @@ class LoginView(BaseAPIView):
     """
 
     permission_classes = [IsNotAuthenticated]
+    throttle_classes   = [CustomAnonRateThrottle, LoginEmailRateThrottle]
     serializer_class = LoginSerializer
 
     def post(self, request: Request) -> Response:
