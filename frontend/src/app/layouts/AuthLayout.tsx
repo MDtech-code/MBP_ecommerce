@@ -74,7 +74,7 @@ export default function AuthLayout() {
           className="w-full md:h-auto lg:h-full md:max-w-md lg:max-w-none lg:w-120 xl:w-135
                         bg-white dark:bg-[#0a0a0a]
                         md:rounded-4xl md:shadow-2xl
-                        flex flex-col justify-center
+                        flex flex-col 
                         px-6 sm:px-12 lg:px-14 py-10
                         lg:overflow-y-auto no-scrollbar
                         shrink-0 z-20 md:my-16 lg:my-0"
