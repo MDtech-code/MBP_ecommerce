@@ -4,7 +4,7 @@
 import { useCallback, useState } from "react";
 import { normalizeError } from "@shared/api";
 import { getCookie, COOKIE_NAMES } from "@shared/lib";
-import { useResendWithCooldown } from "../../model/useResendWithCooldown";
+import { useEmailResend } from "../../model/useEmailResend";
 
 export function useResendEmail() {
   // Mount-time snapshot: the cookie mirrors the token's 24h life, but the
@@ -21,7 +21,7 @@ export function useResendEmail() {
     error,
     isResendCooldown,
     resendCooldownLabel,
-  } = useResendWithCooldown();
+  } = useEmailResend();
 
   const handleResend = useCallback(() => {
     triggerResend(email);

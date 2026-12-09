@@ -1,7 +1,8 @@
-// features/auth/model/useResendWithCooldown.ts
+// features/auth/model/useEmailResend.ts
 // The shared resend mission (used by verify-email AND login pages): one
 // mutation observer, one politeness clock, one 429-truth handler. Consumers
-// keep their own email-source logic and message mapping.
+// keep their own email-source logic and message mapping. Lives in model/
+// — the auth-wide shared ground — because it serves two workflow folders.
 import { useState, useCallback } from "react";
 import { useResendVerification } from "../api/useAuthMutations";
 import { useCountdown } from "@shared/lib";
@@ -9,7 +10,7 @@ import { AxiosError } from "axios";
 
 const RESEND_COOLDOWN_MS = 60 * 1000;
 
-interface UseResendWithCooldownResult {
+interface UseEmailResendResult {
   triggerResend: (email: string) => void;
   isResending: boolean;
   isResendSuccess: boolean;
@@ -19,7 +20,7 @@ interface UseResendWithCooldownResult {
   resendCooldownLabel: string;
 }
 
-export function useResendWithCooldown(): UseResendWithCooldownResult {
+export function useEmailResend(): UseEmailResendResult {
   const {
     mutate: resendVerification,
     isPending: isResending,
