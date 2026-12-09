@@ -203,6 +203,7 @@ REST_FRAMEWORK = {
         "register_email": "3/day",
         "resend_verification": "3/hour",
         "login_email": "5/hour",
+        "password_reset_email": "3/hour",
     },
     "NUM_PROXIES": 1,
     "EXCEPTION_HANDLER": "apps.core.api.exceptions.custom_exception_handler",

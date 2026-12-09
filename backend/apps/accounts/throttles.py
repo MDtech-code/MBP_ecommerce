@@ -47,3 +47,10 @@ class ResendEmailRateThrottle(EmailRateThrottleBase):
 class LoginEmailRateThrottle(EmailRateThrottleBase):
     """5 login attempts per target email per hour — brute-force wall."""
     scope = "login_email"
+
+
+
+
+class PasswordResetEmailRateThrottle(EmailRateThrottleBase):
+    """3 password-reset requests per target email per hour — cost wall."""
+    scope = "password_reset_email"

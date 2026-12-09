@@ -2,8 +2,16 @@
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
+from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+from rest_framework_simplejwt.tokens import RefreshToken
 
-logger = logging.getLogger("apps.accounts")
+
+logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from apps.accounts.models import User
+
 
 
 def blacklist_all_user_tokens(user: "User") -> None:
@@ -29,8 +37,7 @@ def blacklist_all_user_tokens(user: "User") -> None:
     Args:
         user: The User whose tokens should be blacklisted.
     """
-    from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
-    from rest_framework_simplejwt.tokens import RefreshToken
+   
 
     outstanding_tokens = OutstandingToken.objects.filter(user=user)
 

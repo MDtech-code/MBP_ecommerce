@@ -1,5 +1,6 @@
 # apps/accounts/selectors/token_selectors.py
 from apps.accounts.models import EmailVerificationToken
+from apps.accounts.models import PasswordResetToken
 
 
 def get_verification_token_with_user(token_value: str) -> "EmailVerificationToken | None":
@@ -20,3 +21,22 @@ def create_verification_token(user) -> "EmailVerificationToken":
 def expire_unused_tokens(user) -> int:
     """Token rotation: mark all unused tokens of this user as used. Returns count."""
     return EmailVerificationToken.objects.filter(user=user, is_used=False).update(is_used=True)
+
+
+
+
+
+def create_password_reset_token(user) -> "PasswordResetToken":
+    """Token rotation: expire this user's unused reset tokens, then create a fresh one."""
+    PasswordResetToken.objects.filter(user=user, is_used=False).update(is_used=True)
+    return PasswordResetToken.objects.create(user=user)
+
+
+def get_password_reset_token_with_user(token_value: str) -> "PasswordResetToken | None":
+    """Return this reset token row with its user preloaded, or None if not found."""
+    return (
+        PasswordResetToken.objects
+        .select_related("user")
+        .filter(token=token_value)
+        .first()
+    )

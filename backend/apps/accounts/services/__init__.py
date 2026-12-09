@@ -3,7 +3,7 @@
 from .registration import register_user
 from .email_verification import verify_email, resend_verification
 from .account_deletion import delete_user_account
-from .password import (
+from .password_reset import (
     request_password_reset,
     confirm_password_reset,
     
