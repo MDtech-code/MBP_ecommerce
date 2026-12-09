@@ -1,4 +1,4 @@
-# apps/accounts/services/auth.py
+# apps/accounts/services/logout.py
 from __future__ import annotations
 
 import logging

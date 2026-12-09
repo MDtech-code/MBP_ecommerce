@@ -399,8 +399,7 @@ class LogoutView(BaseAPIView):
         return response
 
 
-# ─── Token Refresh ─────────────────────────────────────────────────────────────
-
+#! ─── Token Refresh ─────────────────────────────────────────────────────────────
 class TokenRefreshView(BaseAPIView):
     """
     POST /api/accounts/token/refresh/
