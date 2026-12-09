@@ -3,14 +3,15 @@ from __future__ import annotations
 
 import logging
 
-from django.contrib.auth.hashers import check_password
+
 from django.db import transaction
 
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 from apps.accounts.utils.token_utils import blacklist_all_user_tokens
+from apps.accounts.selectors.user_selectors import get_active_user_by_email
 
-logger = logging.getLogger("apps.accounts")
+logger = logging.getLogger(__name__)
 
 
 def request_password_reset(*, email: str) -> None:
@@ -37,7 +38,7 @@ def request_password_reset(*, email: str) -> None:
 
     # ── User lookup — silent no-op if not found or inactive ───────────────────
     try:
-        user = User.objects.get(email=email, is_active=True)
+        user = get_active_user_by_email(email)
     except User.DoesNotExist:
         logger.debug(
             "Password reset requested for unregistered or inactive email "
@@ -188,79 +189,3 @@ def confirm_password_reset(
         )
 
 
-# def change_password(
-#     *,
-#     user: "User",
-#     current_password: str,
-#     new_password: str,
-# ) -> None:
-#     """
-#     Change password for an authenticated user.
-
-#     Phase 1 — Atomic transaction:
-#         1. Verify current password against stored hash
-#         2. Set and save new password
-
-#     Phase 2 — After commit:
-#         3. Blacklist all outstanding JWT tokens
-
-#     Args:
-#         user:             Authenticated User instance from request.
-#         current_password: Plain-text current password for confirmation.
-#         new_password:     Validated plain-text new password from serializer.
-
-#     Raises:
-#         DomainError: Current password incorrect (400).
-#         Exception:   Any unexpected error is logged and re-raised.
-#     """
-#     log_context = {"user_id": user.id}
-
-#     # ── Phase 1: Atomic transaction ────────────────────────────────────────────
-#     try:
-#         with transaction.atomic():
-
-#             # Step 1: Verify current password
-#             if not check_password(current_password, user.password):
-#                 logger.warning(
-#                     "Password change failed — incorrect current password",
-#                     extra=log_context,
-#                 )
-#                 raise DomainError(
-#                     "Current password is incorrect.",
-#                     code=ErrorCode.INVALID_CREDENTIALS,
-#                     status_code=400,
-#                 )
-
-#             # Step 2: Set new password
-#             user.set_password(new_password)
-#             user.save(update_fields=["password"])
-
-#             logger.info(
-#                 "Password changed successfully",
-#                 extra=log_context,
-#             )
-
-#     except DomainError:
-#         raise
-
-#     except Exception:
-#         logger.exception(
-#             "Unexpected error during password change transaction — "
-#             "all changes rolled back.",
-#             extra=log_context,
-#         )
-#         raise
-
-#     # ── Phase 2: Blacklist all JWT tokens (after commit) ──────────────────────
-#     try:
-#         blacklist_all_user_tokens(user)
-#         logger.info(
-#             "All JWT tokens blacklisted after password change",
-#             extra=log_context,
-#         )
-#     except Exception:
-#         logger.exception(
-#             "Failed to blacklist JWT tokens after password change — "
-#             "password changed but existing sessions may remain active.",
-#             extra=log_context,
-#         )

@@ -349,7 +349,7 @@ class LoginView(BaseAPIView):
         return response
 
 
-# ─── Logout ────────────────────────────────────────────────────────────────────
+#! ─── Logout ────────────────────────────────────────────────────────────────────
 
 class LogoutView(BaseAPIView):
     """

@@ -10,6 +10,11 @@ def get_user_by_email(email: str) -> User | None:
     """Return User with this email or None. Used for existence checks."""
     return User.objects.filter(email=email.lower().strip()).first()
 
+def get_active_user_by_email(email:str)->User | None:
+    """Return Active User with this email or None. Used for existence checks."""
+    return  User.objects.get(email=email, is_active=True)
+
+
 
 
 def get_user_by_id(user_id: int) -> "User | None":
