@@ -42,3 +42,8 @@ class ResendEmailRateThrottle(EmailRateThrottleBase):
     """3 resends per target email per hour — junk-mail / SMTP-cost wall."""
 
     scope = "resend_verification"
+
+
+class LoginEmailRateThrottle(EmailRateThrottleBase):
+    """5 login attempts per target email per hour — brute-force wall."""
+    scope = "login_email"
