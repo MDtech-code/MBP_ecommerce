@@ -1,21 +1,26 @@
-// useForgotPasswordForm.js — forgot-password form state machine: client
+// useForgotPasswordForm.ts — forgot-password form state machine: client
 // validation via shared schema, server errors merged over client errors,
-// rate-limit countdown, navigation. Mirrors useRegisterForm's patterns.
+// rate-limit countdown, navigation. Mirrors useRegisterForm.
 
 import { useState, useCallback, useRef, useLayoutEffect } from "react";
+import type { ChangeEvent, FocusEvent, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { useRequestPasswordReset } from "../api/useAuthMutations";
+import { useRequestPasswordReset } from "../../api/useAuthMutations";
 import { normalizeError, extractErrors } from "@shared/api";
 import { run, hasErrors, forgotPasswordSchema } from "@shared/lib/validators";
+import type { ClientFieldError } from "@shared/lib/validators/validate";
 import { useCountdown } from "@shared/lib";
+
+type ClientErrors = Record<string, ClientFieldError>;
 
 export function useForgotPasswordForm() {
   const navigate = useNavigate();
-  const { mutate: requestReset, isPending, isError, error } =useRequestPasswordReset();
+  const { mutate: requestReset, isPending, isError, error } =
+    useRequestPasswordReset();
 
   const [email, setEmail] = useState("");
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [clientErrors, setClientErrors] = useState({});
+  const [clientErrors, setClientErrors] = useState<ClientErrors>({});
   // A synchronous guard also covers two submits before React rerenders.
   const submittingRef = useRef(false);
   const emailRef = useRef(email);
@@ -34,7 +39,7 @@ export function useForgotPasswordForm() {
   );
 
   const handleChange = useCallback(
-    (e) => {
+    (e: ChangeEvent<HTMLInputElement>) => {
       const { value } = e.target;
       setEmail(value);
 
@@ -49,7 +54,7 @@ export function useForgotPasswordForm() {
     [clientErrors],
   );
 
-  const handleBlur = useCallback((e) => {
+  const handleBlur = useCallback((e: FocusEvent<HTMLInputElement>) => {
     if (!submitAttemptedRef.current) return;
 
     const { name } = e.target;
@@ -67,7 +72,7 @@ export function useForgotPasswordForm() {
   }, []);
 
   const handleSubmit = useCallback(
-    (e) => {
+    (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       if (submittingRef.current || isPending || isRateLimited) return;
       setSubmitAttempted(true);

@@ -1,4 +1,4 @@
-// src/pages/auth/forgot-password/ui/ForgotPasswordPage.jsx
+// src/pages/auth/forgot-password/ui/ForgotPasswordPage.tsx
 
 import { Link } from "react-router-dom";
 import { Lock, Mail } from "lucide-react";
@@ -97,14 +97,9 @@ export default function ForgotPasswordPage() {
 //   return (
 //     <div className="text-center">
 
-      
-
-      
 //       <AuthPageHeader
 //   title="Forgot Password?"
 // />
-
-     
 
 //       {/* ── NEW ─────────────────────────────────────────────────────── */}
 //       <div className="mt-6">
@@ -116,15 +111,12 @@ export default function ForgotPasswordPage() {
 //         your password.
 //       </p>
 
-      
-
 //       {/* ── NEW ─────────────────────────────────────────────────────── */}
 //       {formError && (
 //               <Toast type="error" >
 //                 {formError}
 //               </Toast>
 //             )}
-      
 
 //       <form onSubmit={handleSubmit} className="mt-6">
 //         <FormInput
@@ -136,7 +128,6 @@ export default function ForgotPasswordPage() {
 //           onChange={handleEmailChange}
 //           error={emailError}
 //         />
-
 
 //         {/* ── NEW ─────────────────────────────────────────────────── */}
 //         <button

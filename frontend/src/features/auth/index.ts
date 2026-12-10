@@ -2,16 +2,18 @@
 
 export * from "./api/useAuthMutations";
 export * from "./register";
+export * from "./forgot-password";
+export * from "./reset-password";
 
 export type { RegisterFormValues } from "./register/model/useRegisterForm";
+export type { ResetFormValues } from "./reset-password/model/useResetPasswordForm";
 
 export { useChangePasswordForm } from "./model/useChangePasswordForm";
-export { useForgotPasswordForm } from "./model/useForgotPasswordForm";
+
 export { useLoginForm } from "./login/model/useLoginForm";
 
 export type { LoginFormValues } from "./login/model/useLoginForm";
 export { useLogoutForm } from "./model/useLogout";
-export { useResetPasswordForm } from "./model/useResetPasswordForm";
 
 
 export { default as PasswordStrength } from "./ui/PasswordStrength";

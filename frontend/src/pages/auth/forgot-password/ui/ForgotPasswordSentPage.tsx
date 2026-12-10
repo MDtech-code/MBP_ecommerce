@@ -1,4 +1,4 @@
-// src/pages/auth/ForgotPasswordSent.jsx
+// src/pages/auth/forgot-password/ui/ForgotPasswordSentPage.tsx
 
 import { Link, useLocation } from "react-router-dom"
 import { Mail } from "lucide-react"
@@ -13,7 +13,7 @@ export default function ForgotPasswordSentPage() {
   return (
     <div className="text-center">
 
-      
+
       <AuthPageHeader
   title="Check Your Email"
 />

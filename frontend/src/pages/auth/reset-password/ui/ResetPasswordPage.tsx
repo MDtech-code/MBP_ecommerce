@@ -1,11 +1,22 @@
-// src/pages/auth/reset-password/ui/ResetPasswordPage.jsx
+// src/pages/auth/reset-password/ui/ResetPasswordPage.tsx
 
 import { Link } from "react-router-dom";
 import { Lock } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import { FormInput, Toast } from "@shared/ui";
 import { AuthIconBadge, AuthPageHeader } from "@widgets/auth";
 import { useResetPasswordForm } from "@features/auth";
+import type { ResetFormValues } from "@features/auth";
+
+interface ResetField {
+  // keyof: only real form fields can be listed — a typo here is a
+  // compile error, and fields[name] below stays type-safe.
+  name: keyof ResetFormValues;
+  placeholder: string;
+  icon: LucideIcon;
+  type: string;
+}
 
 export default function ResetPasswordPage() {
   const {
@@ -47,7 +58,7 @@ export default function ResetPasswordPage() {
     );
   }
 
-  const formFields = [
+  const formFields: ResetField[] = [
     {
       name: "password",
       placeholder: "Enter new password",
@@ -139,26 +150,21 @@ export default function ResetPasswordPage() {
 //     return (
 //       <div className="text-center">
 
-        
 //         <AuthPageHeader
 //   title="Reset Password"
 // />
-
-      
 
 //         {/* ── NEW ──────────────────────────────────────────────────── */}
 //         <div className="mt-6">
 //           <AuthIconBadge icon={Lock} badge="✕" />
 //         </div>
 
-        
 //         {/* ── NEW ──────────────────────────────────────────────────── */}
 //        {formError && (
 //                <Toast type="error" >
 //                  {formError}
 //                </Toast>
 //              )}
-       
 
 //         <div className="mt-6">
 //           <Link
@@ -177,14 +183,11 @@ export default function ResetPasswordPage() {
 //   return (
 //     <div>
 
-     
 //       <div className="hidden lg:block">
 //         <h2 className="text-3xl font-black text-gray-900 dark:text-gray-100">
 //           Reset Password
 //         </h2>
 //       </div>
-
-      
 
 //       {/* ── NEW ──────────────────────────────────────────────────────── */}
 //       <div className="mt-6">
@@ -194,8 +197,6 @@ export default function ResetPasswordPage() {
 //       <p className="mt-4 text-center text-sm text-gray-600 dark:text-gray-300">
 //         Create a new password for your account.
 //       </p>
-
-      
 
 //       {/* ── NEW ──────────────────────────────────────────────────────── */}
 //       {formError && (

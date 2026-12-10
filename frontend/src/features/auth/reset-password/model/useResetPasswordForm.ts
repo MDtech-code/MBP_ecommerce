@@ -1,13 +1,22 @@
-// useResetPasswordForm.js — reset-password form state machine: token from
+// useResetPasswordForm.ts — reset-password form state machine: token from
 // URL query, client validation via shared schema, server errors merged over
 // client errors, rate-limit countdown, navigation. Mirrors useRegisterForm.
 
 import { useState, useCallback, useRef, useLayoutEffect } from "react";
+import type { ChangeEvent, FocusEvent, FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useConfirmPasswordReset } from "../api/useAuthMutations";
+import { useConfirmPasswordReset } from "../../api/useAuthMutations";
 import { normalizeError, extractErrors } from "@shared/api";
 import { run, hasErrors, resetPasswordSchema } from "@shared/lib/validators";
+import type { ClientFieldError } from "@shared/lib/validators/validate";
 import { useCountdown } from "@shared/lib";
+
+export type ResetFormValues = {
+  password: string;
+  confirm_password: string;
+};
+
+type ClientErrors = Record<string, ClientFieldError>;
 
 export function useResetPasswordForm() {
   const navigate = useNavigate();
@@ -18,12 +27,12 @@ export function useResetPasswordForm() {
   const { mutate: confirmReset, isPending, isError, error } =
     useConfirmPasswordReset();
 
-  const [fields, setFields] = useState({
+  const [fields, setFields] = useState<ResetFormValues>({
     password: "",
     confirm_password: "",
   });
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [clientErrors, setClientErrors] = useState({});
+  const [clientErrors, setClientErrors] = useState<ClientErrors>({});
   // A synchronous guard also covers two submits before React rerenders.
   const submittingRef = useRef(false);
   const fieldsRef = useRef(fields);
@@ -42,7 +51,7 @@ export function useResetPasswordForm() {
   );
 
   const handleChange = useCallback(
-    (e) => {
+    (e: ChangeEvent<HTMLInputElement>) => {
       const { name, value } = e.target;
       setFields((prev) => ({ ...prev, [name]: value }));
 
@@ -57,7 +66,7 @@ export function useResetPasswordForm() {
     [clientErrors],
   );
 
-  const handleBlur = useCallback((e) => {
+  const handleBlur = useCallback((e: FocusEvent<HTMLInputElement>) => {
     if (!submitAttemptedRef.current) return;
 
     const { name } = e.target;
@@ -77,7 +86,7 @@ export function useResetPasswordForm() {
   }, []);
 
   const handleSubmit = useCallback(
-    (e) => {
+    (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       if (submittingRef.current || isPending || isRateLimited || tokenMissing)
         return;
