@@ -6,7 +6,7 @@ import type { ChangeEvent, FocusEvent, FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useLogin } from "../../api/useAuthMutations";
 import { normalizeError, extractErrors } from "@shared/api";
-import { getCookie, COOKIE_NAMES, useCountdown } from "@shared/lib";
+import { getCookie, COOKIE_NAMES, useCountdown, readHistoryState } from "@shared/lib";
 import { run, hasErrors, loginSchema } from "@shared/lib/validators";
 import type { ClientFieldError } from "@shared/lib/validators/validate";
 import { useEmailResend } from "../../model/useEmailResend";
@@ -35,15 +35,14 @@ export function useLoginForm() {
     resendCooldownLabel,
   } = useEmailResend();
 
-  // ── Flash message (verify-email passenger) ──
-  // Snapshot ONCE, then the wipe effect clears the history entry —
-  // location.state lives in the entry itself and survives refresh otherwise.
-  const [successMessage] = useState(() => location.state?.message ?? null);
+    // Envelope opened through the typed reader — react-router's state is `any`.
+  const flashMessage =readHistoryState<{ message: string }>(location.state).message ?? null;
+  const [successMessage] = useState(() => flashMessage);
 
   useEffect(() => {
-    if (!location.state?.message) return;
+    if (!flashMessage) return;
     navigate(location.pathname, { replace: true, state: null });
-  }, [location.pathname, location.state?.message, navigate]);
+  }, [location.pathname, flashMessage, navigate]);
 
   const [form, setForm] = useState<LoginFormValues>({
     email: "",

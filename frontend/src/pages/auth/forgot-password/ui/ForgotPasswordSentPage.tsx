@@ -5,10 +5,11 @@ import { Mail } from "lucide-react"
 
 import { AuthIconBadge } from "@widgets/auth"
 import {AuthPageHeader} from "@widgets/auth"
+import { readHistoryState } from "@shared/lib"
 
 export default function ForgotPasswordSentPage() {
   const location = useLocation()
-  const email = location.state?.email ?? "your email address"
+  const email =readHistoryState<{ email: string }>(location.state).email ?? "your email address"
 
   return (
     <div className="text-center">
