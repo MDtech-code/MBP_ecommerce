@@ -23,6 +23,12 @@ export const loginSchema: FieldRules = {
   password: [required],
 };
 
+
+export const forgotPasswordSchema: FieldRules = {
+  email: [required, emailFormat],
+};
+
 export const phoneSchema: FieldRules = {
   phone: [required, pakistaniPhone],
 };
+
