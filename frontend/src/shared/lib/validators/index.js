@@ -3,7 +3,7 @@
 
 
 export { run, hasErrors } from "./validate";
-export { registerSchema, loginSchema,forgotPasswordSchema, phoneSchema } from "./schemas";
+export { registerSchema, loginSchema,forgotPasswordSchema,resetPasswordSchema, phoneSchema } from "./schemas";
 
 
 export {

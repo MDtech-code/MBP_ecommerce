@@ -28,6 +28,12 @@ export const forgotPasswordSchema: FieldRules = {
   email: [required, emailFormat],
 };
 
+
+export const resetPasswordSchema = (form: { password: string }): FieldRules => ({
+  password: [required, strongPassword],
+  confirm_password: [required, matchesField(form.password)],
+});
+
 export const phoneSchema: FieldRules = {
   phone: [required, pakistaniPhone],
 };
