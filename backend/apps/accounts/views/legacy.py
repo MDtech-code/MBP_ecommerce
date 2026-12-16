@@ -1,90 +1,51 @@
+# apps/accounts/views/legacy.py
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# UNREVIEWED LEGACY VIEWS
+#
+# The reviewed views live next to this file in the apps/accounts/views/ package:
+#   auth.py · email_verification.py · password_reset.py · social_auth.py
+#
+# Moving a workflow from here -> views/<topic>.py is how it gets "reviewed".
+# When this file is empty, delete it.
+#
+# Bodies below are verbatim from the old views.py (dead code, comments and
+# print statements intentionally left untouched).
+# ─────────────────────────────────────────────────────────────────────────────
 from __future__ import annotations
 
 import logging
-import time
 
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from django.contrib.auth.signals import user_logged_in,user_logged_out
-
-
 
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
-from apps.accounts.auth_strategies.registry import auth_strategy_registry
-from apps.accounts.services.social_auth import login_or_register_social_user
 from apps.core.error_codes import ErrorCode
 from apps.core.api.views import BaseAPIView
-from apps.core.permissions import IsNotAuthenticated
-from apps.core.timing import normalize_response_time
-from apps.common.utils.email_utils import mask_email
-from apps.core.throttles import CustomAnonRateThrottle,CustomUserRateThrottle
-from apps.accounts.throttles import RegisterEmailRateThrottle,ResendEmailRateThrottle,LoginEmailRateThrottle,PasswordResetEmailRateThrottle
+from apps.core.exceptions import DomainError
 
-from apps.accounts.utils.ip_utils import (
-    get_client_ip,
-    get_user_agent)
-from apps.accounts.utils.cookie_utils import (
-    REFRESH_COOKIE_NAME,
-    set_refresh_cookie,
-    clear_refresh_cookie,
-    set_email_cookie,
-    clear_email_cookie,
-    set_session_refresh_cookie
-    
-)
-from apps.core.utils.csrf_cookie import clear_csrf_cookie
-from .models import UserProfile
-from apps.accounts.serializers import (
-    SendPhoneOTPSerializer,
-    VerifyPhoneOTPSerializer,
-    SocialAuthSerializer
-)
 from apps.accounts.services.otp_service import send_phone_otp, verify_phone_otp
-from django.utils import timezone
-from .services import (
-    register_user,
-    verify_email,
-    resend_verification,
-    delete_user_account,
-    request_email_change,
-    request_password_reset,
-    confirm_password_reset,login_user,
-    logout_user,
-    refresh_access_token,
+from ..models import UserProfile
+from ..services import (
+    get_user_addresses,
     get_user_profile,
     update_user_profile,
     update_user_avatar,
-    get_user_addresses,
     create_user_address,
     update_user_address,
     delete_user_address,
     set_default_address,
-    
-    
-    
-    
-    
-    
 )
-from .services.security_otp import verify_security_otp,send_security_otp
-from .services.change_password import change_user_password
-from .services.account_deletion import delete_user_account
-from apps.core.exceptions import DomainError
-
-from .serializers import (
-    RegisterSerializer,
-    LoginSerializer,
+from ..serializers import (
+    SendPhoneOTPSerializer,
+    VerifyPhoneOTPSerializer,
     UserSerializer,
-    EmailVerificationSerializer,
-    ResendVerificationSerializer,
-    PasswordResetRequestSerializer,
-    PasswordResetConfirmSerializer,
     ChangePasswordSerializer,
     ProfileUpdateSerializer,
     AvatarUploadSerializer,
@@ -93,465 +54,13 @@ from .serializers import (
     EmailChangeRequestSerializer,
     EmailChangeConfirmSerializer,
     VerifySecurityOTPSerializer,
-    SendSecurityOTPSerializer
+    SendSecurityOTPSerializer,
 )
 
 
-
-logger = logging.getLogger(__name__)
-
-
-#! ─── Register ──────────────────────────────────────────────────────────────────
-
-class RegisterView(BaseAPIView):
-
-
-    permission_classes = [IsNotAuthenticated]
-    throttle_classes = [CustomAnonRateThrottle,RegisterEmailRateThrottle]
-    serializer_class = RegisterSerializer
-
-    def post(self, request: Request) -> Response:
-
-        log_context = {"request_id": request.id}
-        start=time.monotonic()
-        print(request.data,type(request.data))
-        serializer = self.get_serializer(data=request.data)
-
-        if not serializer.is_valid():
-            logger.warning(
-                "Registration validation failed",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Registration failed."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
-        try:
-            user = register_user(**serializer.validated_data)
-        except DomainError as exc:
-            normalize_response_time(start)
-            return self.app_error_response(exc=exc)
-
-        logger.info(
-            "New user registered successfully",
-            extra={**log_context, "user_id": user.id, "email": mask_email(user.email)},
-        )
-
-        response= self.created_response(
-            message=_(
-                "Account created successfully. "
-                "Please check your email to verify your account."
-            ),
-        )
-        set_email_cookie(response,user.email)
-        return response
-
-        
-
-
-#! ─── Verify Email ──────────────────────────────────────────────────────────────
-
-class VerifyEmailView(BaseAPIView):
-    """
-    POST /api/accounts/verify-email/
-
-    Permissions:
-        AllowAny — token itself is the authentication mechanism.
-
-    Success (200):
-        Email verified — "Email verified successfully. You can now log in."
-        Already verified — "Email already verified. You can log in."
-
-    Errors:
-        400 — Invalid format, token not found, expired, already used.
-    """
-
-    permission_classes = [AllowAny]
-    serializer_class = EmailVerificationSerializer
-
-    def post(self, request: Request) -> Response:
-        log_context = {"request_id": request.id}
-
-        serializer = self.serializer_class(data=request.data)
-
-        if not serializer.is_valid():
-            logger.warning(
-                "Email verification failed — invalid token format",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Invalid token."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
-        token_value = serializer.validated_data["token"]
-
-        # Service raises DomainError for all invalid token states.
-        # Global exception handler converts it to the correct response.
-        # Returns True (verified now) or False (already verified).
-        just_verified = verify_email(token_value=token_value)
-
-        if just_verified:
-            return self.success_response(
-                message=_("Email verified successfully. You can now log in."),
-            )
-
-        response=self.success_response(
-            message=_("Email already verified. You can log in."),
-        )
-        clear_email_cookie(response)
-        clear_csrf_cookie(response)
-        return response
-
-
-#! ─── Resend Verification ───────────────────────────────────────────────────────
-
-class ResendVerificationView(BaseAPIView):
-    """
-    POST /api/accounts/resend-verification/
-
-    Security:
-        Always returns the same 200 response regardless of whether
-        the email exists or is already verified.
-        Prevents email enumeration attacks.
-
-    Permissions:
-        AllowAny — unauthenticated users need this to recover
-        from lost or expired verification emails.
-
-    Success (200):
-        Always returned. See security note above.
-
-    Errors:
-        400 — Invalid email format only.
-    """
-
-    permission_classes = [AllowAny]
-    throttle_classes = [CustomAnonRateThrottle, ResendEmailRateThrottle]
-    serializer_class = ResendVerificationSerializer
-
-    def post(self, request: Request) -> Response:
-        log_context = {"request_id": request.id}
-        print(request.data)
-        serializer = self.serializer_class(data=request.data)
-
-        if not serializer.is_valid():
-            logger.warning(
-                "Resend verification failed — invalid request data",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Invalid request."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
-        resend_verification(email=serializer.validated_data["email"])
-
-        return self.success_response(
-            message=_(
-                "If this email is registered and unverified, "
-                "a new verification link has been sent."
-            ),
-        )
-    
-
-
-#! ─── Login ─────────────────────────────────────────────────────────────────────
-
-class LoginView(BaseAPIView):
-    """
-    POST /api/accounts/login/
-
-    Authenticate user and issue JWT tokens.
-
-    Token delivery:
-        Access token:  returned in response body (short-lived).
-        Refresh token: set in HttpOnly Secure SameSite=Lax cookie
-                       scoped to /api/accounts/token/refresh/
-                       — never accessible to JavaScript.
-
-    Permissions:
-        IsNotAuthenticated — already-authenticated users are blocked.
-
-    Success (200):
-        Returns access token + serialized user data.
-
-    Errors:
-        400 — Invalid credentials, inactive account, unverified email.
-        403 — Already authenticated.
-    """
-
-    permission_classes = [IsNotAuthenticated]
-    #throttle_classes   = [CustomAnonRateThrottle, LoginEmailRateThrottle]
-    serializer_class = LoginSerializer
-
-    def post(self, request: Request) -> Response:
-        log_context = {"request_id": request.id}
-
-        serializer = self.serializer_class(data=request.data)
-
-        if not serializer.is_valid():
-            logger.warning(
-                "Login validation failed",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Invalid email or password."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Extract IP and user agent here — view owns request object.
-        # Passed as plain strings to service — service stays transport-agnostic.
-        ip_address = get_client_ip(request)
-        user_agent = get_user_agent(request)
-
-        # Service raises DomainError for all failure conditions.
-        # Global exception handler converts to correct response.
-        result = login_user(
-            email=serializer.validated_data["email"],
-            password=serializer.validated_data["password"],
-            ip_address=ip_address,
-            user_agent=user_agent,
-            remember_me=serializer.validated_data.get("remember_me", False),
-        )
-
-        user = result["user"]
-
-        
-        user_logged_in.send(
-            sender=user.__class__,
-            request=request,
-            user=user,
-        )
-
-        logger.info(
-            "User logged in successfully",
-            extra={**log_context, "user_id": user.id},
-        )
-
-        response = self.success_response(
-            data={
-                "access": result["access"],
-                "user": UserSerializer(user).data,
-            },
-            message=_("Login successful."),
-        )
-
-        if result["remember_me"]:
-            set_refresh_cookie(response, result["refresh"])          # 7 days
-        else:
-            set_session_refresh_cookie(response, result["refresh"])  # tab close
-        return response
-
-
-#! ─── Logout ────────────────────────────────────────────────────────────────────
-
-class LogoutView(BaseAPIView):
-    """
-    POST /api/accounts/logout/
-
-    Blacklist the refresh token and clear the HttpOnly cookie.
-
-    Idempotent — always returns 200 regardless of cookie state.
-
-    Permissions:
-        IsAuthenticated — must be logged in to log out.
-
-    Success (200):
-        Cookie cleared, token blacklisted if present and valid.
-    """
-
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request: Request) -> Response:
-        log_context = {"request_id": request.id, "user_id": request.user.id}
-
-        refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
-
-        # Service handles all token blacklist logic — never raises.
-        logout_user(
-            refresh_token=refresh_token,
-            user=request.user,
-        )
-
-        # Django auth signal — HTTP context signal, belongs in view.
-        user_logged_out.send(
-            sender=request.user.__class__,
-            request=request,
-            user=request.user,
-        )
-
-        logger.info(
-            "User logged out successfully",
-            extra=log_context,
-        )
-
-        response = self.success_response(
-            message=_("Logged out successfully."),
-        )
-        clear_refresh_cookie(response)
-        clear_csrf_cookie(response)
-        return response
-
-
-#! ─── Token Refresh ─────────────────────────────────────────────────────────────
-class TokenRefreshView(BaseAPIView):
-    """
-    POST /api/accounts/token/refresh/
-
-    Issue a new access token using the refresh token from the HttpOnly cookie.
-
-    Rotation behaviour (controlled by SIMPLE_JWT.ROTATE_REFRESH_TOKENS):
-        Enabled:  old token blacklisted, new one set in cookie.
-        Disabled: same token remains valid until natural expiry.
-
-    Permissions:
-        AllowAny — auth state determined by cookie itself.
-
-    Success (200):
-        Returns new access token in response body.
-
-    Errors:
-        400 — No cookie, token invalid, token expired, user deleted.
-        429 — Per-IP rate limit (meta.rateLimit carries resetAt).
-    """
-
-    permission_classes = [AllowAny]
-    throttle_classes   = [CustomAnonRateThrottle]
-
-    def post(self, request: Request) -> Response:
-        log_context = {"request_id": request.id}
-
-        refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
-
-        # Service raises DomainError for all invalid states.
-        # Global exception handler converts to correct response.
-        result = refresh_access_token(refresh_token=refresh_token)
-
-        response = self.success_response(
-            data={"access": result["access"]},
-            message=_("Token refreshed successfully."),
-        )
-
-        # If rotation happened — set new refresh cookie.
-        # If rotation disabled — cookie unchanged.
-        if result["rotation_enabled"] and result["new_refresh"]:
-            set_refresh_cookie(response, result["new_refresh"])
-        elif result["rotation_enabled"] and not result["new_refresh"]:
-            # Rotation was attempted but failed (user deleted etc.)
-            # Cookie already cleared by service raising DomainError.
-            # This branch is unreachable in normal flow but guards
-            # against future logic changes.
-            clear_refresh_cookie(response)
-            clear_csrf_cookie(response)
-
-        logger.info(
-            "Token refreshed successfully",
-            extra=log_context,
-        )
-
-        return response
-
-
-
-# ─── Password Reset Request ────────────────────────────────────────────────────
-
-class PasswordResetRequestView(BaseAPIView):
-    """
-    POST /api/accounts/password-reset/
-
-    Permissions:
-        AllowAny — unauthenticated users need this to recover access.
-
-    Security:
-        Always returns same 200 response regardless of email existence.
-        Prevents email enumeration attacks.
-
-    Success (200):
-        Always returned.
-    """
-
-    permission_classes = [AllowAny]
-    throttle_classes   = [CustomAnonRateThrottle, PasswordResetEmailRateThrottle]
-    serializer_class = PasswordResetRequestSerializer
-
-    def post(self, request: Request) -> Response:
-        log_context = {"request_id": request.id}
-
-        serializer = self.serializer_class(data=request.data)
-
-        if not serializer.is_valid():
-            logger.warning(
-                "Password reset request failed — invalid data",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Invalid request."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
-        request_password_reset(email=serializer.validated_data["email"])
-
-        return self.success_response(
-            message=_(
-                "If this email is registered, "
-                "a password reset link has been sent."
-            ),
-        )
-
-
-# ─── Password Reset Confirm ────────────────────────────────────────────────────
-
-class PasswordResetConfirmView(BaseAPIView):
-    """
-    POST /api/accounts/password-reset/confirm/
-
-    Permissions:
-        AllowAny — token itself is the authentication mechanism.
-
-    Success (200):
-        Password reset. All existing sessions invalidated.
-
-    Errors:
-        400 — Invalid token, expired, already used.
-    """
-
-    permission_classes = [AllowAny]
-    throttle_classes   = [CustomAnonRateThrottle]
-    serializer_class = PasswordResetConfirmSerializer
-
-    def post(self, request: Request) -> Response:
-        log_context = {"request_id": request.id}
-
-        serializer = self.serializer_class(data=request.data)
-
-        if not serializer.is_valid():
-            logger.warning(
-                "Password reset confirm failed — validation error",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Password reset failed."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Service raises DomainError for all invalid token states.
-        # Global exception handler converts it to correct response.
-        confirm_password_reset(
-            token_value=serializer.validated_data["token"],
-            new_password=serializer.validated_data["password"],
-        )
-
-        return self.success_response(
-            message=_("Password reset successfully. Please log in again."),
-        )
+# Same logger name as the old apps/accounts/views.py so log records keep
+# their existing "name" field after the split.
+logger = logging.getLogger("apps.accounts.views")
 
 '''
 # ─── Change Password ───────────────────────────────────────────────────────────
@@ -712,9 +221,6 @@ class EmailChangeConfirmView(BaseAPIView):
         )
 
 '''
-
-
-
 
 
 # ─── Profile ───────────────────────────────────────────────────────────────────
@@ -1008,6 +514,7 @@ class AddressSetDefaultView(BaseAPIView):
             message=_("Default address updated."),
         )
 
+
 # ─── Delete Account ────────────────────────────────────────────────────────────
 '''
 class DeleteAccountView(BaseAPIView):
@@ -1077,81 +584,6 @@ class DeleteAccountView(BaseAPIView):
         )
     
 '''
-
-#! ─── Social login ─────────────────────────────────────────────────────
-
-class SocialAuthView(BaseAPIView):
-    """
-    POST /api/accounts/auth/social/
-
-    Universal social authentication endpoint.
-    One URL handles all providers — provider determined by request body.
-
-    Request:
-        {
-            "provider": "google" | "facebook",
-            "token":    "<token_from_frontend>"
-        }
-
-    Success 200:
-        {
-            "access":  "<jwt_access_token>",
-            "refresh": "<jwt_refresh_token>"
-        }
-
-    Errors:
-        400 — Missing fields, invalid token, unsupported provider,
-              email not provided by Facebook, account inactive.
-    """
-
-    permission_classes = [IsNotAuthenticated]
-    throttle_classes   = [AnonRateThrottle]
-    serializer_class   = SocialAuthSerializer
-
-    def post(self, request: Request):
-        log_context = {"request_id": getattr(request, "id", None)}
-
-        serializer = self.serializer_class(data=request.data)
-
-        if not serializer.is_valid():
-            logger.warning(
-                "Social auth failed — invalid request data",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Invalid request."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
-        provider    = serializer.validated_data["provider"]
-        token       = serializer.validated_data["token"]
-        strategy    = auth_strategy_registry.get(provider)
-        social_data = strategy.authenticate(token)
-        user        = login_or_register_social_user(social_data)
-        refresh = RefreshToken.for_user(user)
-
-        logger.info(
-            "Social auth success",
-            extra={
-                **log_context,
-                "provider": provider,
-                "user_id":  user.id,
-            },
-        )
-
-        # ── Build response — mirrors email/password login exactly ──────────────
-        response = self.success_response(
-            data={"access": str(refresh.access_token),"user": UserSerializer(user).data,},
-            
-            message=_("Authentication successful."),
-        )
-
-        # Refresh token in HttpOnly cookie — never in response body
-        set_refresh_cookie(response, str(refresh))
-
-        return response
-    
 
 
 # apps/accounts/views.py — security views section
