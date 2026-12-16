@@ -1,8 +1,22 @@
+# apps/accounts/serializers/legacy.py
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# UNREVIEWED LEGACY SERIALIZERS
+#
+# The reviewed serializers live next to this file in the
+# apps/accounts/serializers/ package:
+#   auth.py · email_verification.py · password_reset.py · social_auth.py
+#
+# Moving a serializer from here -> serializers/<topic>.py is how it gets
+# "reviewed". When this file is empty, delete it.
+#
+# Bodies below are verbatim from the old serializers.py (dead code, comments
+# and formatting intentionally left untouched).
+# ─────────────────────────────────────────────────────────────────────────────
 from __future__ import annotations
 
 import logging
 
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
 from django.utils import timezone
 from rest_framework.exceptions import ErrorDetail
@@ -11,77 +25,11 @@ from rest_framework import serializers
 
 from apps.core.mixins import TimestampFieldsMixin
 
-from .models import User, UserProfile,UserAddress,SecurityPurpose
-from .validators import validate_email_format,validate_full_name,validate_image_file,validate_pakistani_phone,validate_passwords_match,validate_strong_password
-from apps.accounts.auth_strategies.registry import auth_strategy_registry
+from ..models import User, UserProfile, UserAddress
+from ..validators import validate_email_format, validate_image_file, validate_pakistani_phone, validate_strong_password
 
 
-logger = logging.getLogger(__name__)
-
-
-
-
-
-
-
-#! ─── Registration Serializer ──────────────────────────────────────────────────
-
-class RegisterSerializer(serializers.Serializer):
-    """
-    Registration payload contract.
-
-    Field validation delegates to apps.accounts.validators (registry codes).
-    Cross-field: passwords must match — emits a confirm_password field error
-    with code PASSWORD_MISMATCH. On success confirm_password is popped
-    before the service call (it is never persisted).
-    """
-    
-    full_name = serializers.CharField(
-        max_length=255,
-        error_messages={"blank": _("Full name is required.")},
-    )
-    email = serializers.EmailField(
-        error_messages={
-            "blank": _("Email address is required."),
-            "invalid": _("Enter a valid email address."),
-        }
-    )
-    password = serializers.CharField(
-        write_only=True,
-        min_length=8,
-        error_messages={
-            "blank": _("Password is required."),
-            "min_length": _("Password must be at least 8 characters."),
-        },
-    )
-    confirm_password = serializers.CharField(
-        write_only=True,
-        error_messages={"blank": _("Please confirm your password.")},
-    )
-
-    def validate_email(self, value: str) -> str:
-        return validate_email_format(value)
-
-    def validate_full_name(self, value: str) -> str:
-        return validate_full_name(value)
-
-    def validate_password(self, value: str) -> str:
-        return validate_strong_password(value)
-
-    def validate(self, attrs: dict) -> dict:
-        try:
-            validate_passwords_match(attrs["password"], attrs["confirm_password"])
-        except DjangoValidationError:
-            raise serializers.ValidationError(
-                {
-                    "confirm_password": ErrorDetail(
-                        _("Passwords do not match."),
-                        code=ErrorCode.PASSWORD_MISMATCH,
-                    )
-                }
-            )
-        attrs.pop("confirm_password")
-        return attrs
+logger = logging.getLogger("apps.accounts.serializers")
 
 
 
@@ -289,153 +237,6 @@ class UserSerializer(TimestampFieldsMixin,serializers.ModelSerializer):
          return None
 
 
-
-
-
-# ─── Login Serializer ─────────────────────────────────────────────────────────
-# apps/accounts/serializers.py  (Login section — add after RegisterSerializer)
-# ─── Login ─────────────────────────────────────────────────────────────────────
-
-class LoginSerializer(serializers.Serializer):
-    """
-    Validate login input format only.
-
-    Responsibility:
-        Data Translation and Format Compliance ONLY.
-        Normalizes email, ensures fields are present and non-blank.
-
-        Credential checking (authenticate, is_active, is_verified)
-        is business logic — it belongs in the service layer.
-        Serializer has no knowledge of authentication outcome.
-
-    Fields:
-        email:    Normalized to lowercase + stripped.
-        password: Write-only, required.
-    """
-
-    email = serializers.EmailField(
-        error_messages={
-            "blank": _("Email address is required."),
-            "invalid": _("Enter a valid email address."),
-        }
-    )
-    password = serializers.CharField(
-        write_only=True,
-        error_messages={"blank": _("Password is required.")},
-    )
-    remember_me = serializers.BooleanField(
-        required=False,
-        default=False,
-    )
-
-    def validate_email(self, value: str) -> str:
-        return value.lower().strip()
-
-#! ─── Email Verification ────────────────────────────────────────────────────────
-
-class EmailVerificationSerializer(serializers.Serializer):
-    """
-    Validate an email verification token.
-
-    Responsibility:
-        Validate UUID format only.
-        Token existence and state checks happen in the service layer.
-    """
-
-    token = serializers.UUIDField(
-        error_messages={
-            "invalid": _("Invalid verification token."),
-            "blank": _("Verification token is required."),
-        }
-    )
-
-
-#! ─── Resend Verification ───────────────────────────────────────────────────────
-
-class ResendVerificationSerializer(serializers.Serializer):
-    """
-    Validate an email address for verification resend requests.
-
-    Responsibility:
-        Normalize and validate email format only.
-        User existence and verification state checks happen
-        in the service layer — never here — to prevent
-        serializer-level email enumeration.
-    """
-
-    email = serializers.EmailField(
-        error_messages={"blank": _("Email address is required.")}
-    )
-
-    def validate_email(self, value: str) -> str:
-        return value.lower().strip()
-
-
-
-# ─── Password Reset Request ────────────────────────────────────────────────────
-
-class PasswordResetRequestSerializer(serializers.Serializer):
-    """
-    Validate email address for password reset request.
-
-    Responsibility:
-        Normalize and validate email format only.
-        User existence check happens in service layer — never here —
-        to prevent serializer-level email enumeration.
-    """
-
-    email = serializers.EmailField(
-        error_messages={"blank": _("Email address is required.")}
-    )
-
-    def validate_email(self, value: str) -> str:
-        return value.lower().strip()
-
-
-# ─── Password Reset Confirm ────────────────────────────────────────────────────
-
-class PasswordResetConfirmSerializer(serializers.Serializer):
-    """
-    Validate token and new password for password reset confirmation.
-
-    Responsibility:
-        Validate UUID format, password strength, and password match.
-        Token existence and state checks happen in service layer.
-    """
-
-    token = serializers.UUIDField(
-        error_messages={"invalid": _("Invalid reset token.")}
-    )
-    password = serializers.CharField(
-        write_only=True,
-        min_length=8,
-        error_messages={
-            "min_length": _("Password must be at least 8 characters."),
-            "blank": _("Password is required."),
-        },
-    )
-    confirm_password = serializers.CharField(
-        write_only=True,
-        error_messages={"blank": _("Please confirm your password.")},
-    )
-
-    def validate_password(self, value: str) -> str:
-        return validate_strong_password(value)
-
-    def validate(self, attrs: dict) -> dict:
-        try:
-            validate_passwords_match(attrs["password"], attrs["confirm_password"])
-        except DjangoValidationError:
-            raise serializers.ValidationError(
-                {
-                    "confirm_password": ErrorDetail(
-                        _("Passwords do not match."),
-                        code=ErrorCode.PASSWORD_MISMATCH,
-                    )
-                }
-            )
-        attrs.pop("confirm_password")
-        return attrs
 
 '''
 # ─── Change Password ───────────────────────────────────────────────────────────
@@ -756,44 +557,3 @@ class VerifyPhoneOTPSerializer(serializers.Serializer):
             raise serializers.ValidationError("OTP must be numeric.")
         return value.strip()
 
-
-
-
-
-
-#! ─── Social Auth ───────────────────────────────────────────────────────────────
-
-# Read at import time — Django loads URLconf (→ views → serializers) only AFTER
-# apps.ready() has filled the registry, so this tuple is always complete.
-# The registry is the ONE authority on supported providers; the serializer
-# just borrows its list, so the two can never disagree.
-SUPPORTED_SOCIAL_PROVIDERS = tuple(auth_strategy_registry.supported_providers)
-
-
-class SocialAuthSerializer(serializers.Serializer):
-    """
-    Validate a social authentication request.
-
-    Responsibility:
-        Field presence, provider slug, token format only.
-        Token verification happens in the strategy layer; user
-        resolution in the service layer.
-    """
-
-    provider = serializers.CharField(
-        error_messages={"blank": _("Provider is required.")}
-    )
-    token = serializers.CharField(
-        error_messages={"blank": _("Token is required.")}
-    )
-
-    def validate_provider(self, value: str) -> str:
-        normalized = value.strip().lower()
-        if normalized not in SUPPORTED_SOCIAL_PROVIDERS:
-            raise serializers.ValidationError(
-                _("'%(value)s' is not a supported authentication provider.") % {"value": value}
-            )
-        return normalized
-
-    def validate_token(self, value: str) -> str:
-        return value.strip()
