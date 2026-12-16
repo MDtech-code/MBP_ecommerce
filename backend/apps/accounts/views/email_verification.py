@@ -27,9 +27,7 @@ from apps.accounts.serializers import (
 from apps.accounts.services import verify_email, resend_verification
 
 
-# Same logger name as the old apps/accounts/views.py so log records keep
-# their existing "name" field after the split.
-logger = logging.getLogger("apps.accounts.views")
+logger = logging.getLogger(__name__)
 
 
 #! ─── Verify Email ──────────────────────────────────────────────────────────────

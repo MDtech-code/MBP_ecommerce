@@ -46,9 +46,7 @@ from apps.accounts.services import (
 )
 
 
-# Same logger name as the old apps/accounts/views.py so log records keep
-# their existing "name" field after the split.
-logger = logging.getLogger("apps.accounts.views")
+logger = logging.getLogger(__name__)
 
 
 #! ─── Register ──────────────────────────────────────────────────────────────────

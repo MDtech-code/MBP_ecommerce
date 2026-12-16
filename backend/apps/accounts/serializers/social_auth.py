@@ -14,7 +14,7 @@ from rest_framework import serializers
 from apps.accounts.auth_strategies.registry import auth_strategy_registry
 
 
-logger = logging.getLogger("apps.accounts.serializers")
+logger = logging.getLogger(__name__)
 
 
 #! ─── Social Auth ───────────────────────────────────────────────────────────────
