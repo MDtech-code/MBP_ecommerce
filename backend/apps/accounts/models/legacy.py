@@ -1,3 +1,21 @@
+# apps/accounts/models/legacy.py
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# UNREVIEWED LEGACY MODELS
+#
+# The reviewed models live in this package:
+#   auth/user.py           User
+#   auth/tokens.py         BaseVerificationToken, EmailVerificationToken, PasswordResetToken
+#   auth/login_activity.py UserLoginActivity
+#   social.py              SocialAccount (+ SocialProvider re-export)
+#   ../choices/social_provider.py  SocialProvider choices
+#
+# Moving a model from here -> models/<name>.py is how it gets "reviewed".
+# When this file is empty, delete it.
+#
+# Bodies below are verbatim from the old models.py (dead code, comments and
+# formatting intentionally left untouched).
+# ─────────────────────────────────────────────────────────────────────────────
 from __future__ import annotations
 
 import logging
@@ -7,8 +25,6 @@ from datetime import timedelta
 
 from django.db import models, transaction
 
-from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
-
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -16,105 +32,19 @@ from apps.common.models import TimeStampedModel
 
 from apps.common.validators import phone_validator
 
-from apps.common.choices.role import Role
 from apps.common.choices.city import City
 from apps.common.choices.city_postal_map import CITY_POSTAL_MAP, CITY_PROVINCE_MAP
 
-from apps.accounts.choices.gender import Gender
-from apps.accounts.choices.province import Province
-from apps.accounts.choices.address_label import AddressLabel
+from ..choices.gender import Gender
+from ..choices.province import Province
+from ..choices.address_label import AddressLabel
 
-from .managers import UserManager
-
-logger = logging.getLogger(__name__)
-
+from .auth.user import User
+from .auth.tokens import BaseVerificationToken
 
 
+logger = logging.getLogger("apps.accounts.models")
 
-# ─────────────────────────────────────────────────────────────────────────────
-#! USER (AUTH CORE)
-# ─────────────────────────────────────────────────────────────────────────────
-
-class User(AbstractBaseUser, PermissionsMixin):
-    """
-    Auth user: email is the login identifier (USERNAME_FIELD).
-    Personal data lives in UserProfile, addresses in UserAddress.
-    Created only via register_user() (services) or create_superuser().
-    is_verified gates login until email verification completes.
-    """
-    
-    email = models.EmailField(
-        _("email address"),
-        unique=True,
-        
-    )
-    full_name = models.CharField(
-        _("full name"),
-        max_length=255,
-    )
-    role = models.CharField(
-        _("role"),
-        max_length=2,
-        choices=Role.choices,
-        default=Role.CUSTOMER,
-    )
-    is_active = models.BooleanField(
-        _("active"),
-        default=True,
-        help_text=_(
-            "Designates whether this user should be treated as active. "
-            "Unselect this instead of deleting accounts."
-        ),
-    )
-    is_staff = models.BooleanField(
-        _("staff status"),
-        default=False,
-        help_text=_("Designates whether the user can log into the admin site."),
-    )
-    is_verified = models.BooleanField(
-        _("email verified"),
-        default=False,
-        help_text=_("Designates whether the user has verified their email address."),
-    )
-    date_joined = models.DateTimeField(
-        _("date joined"),
-        default=timezone.now,
-    )
-    updated_at = models.DateTimeField(
-        _("last updated"),
-        auto_now=True,
-        help_text=_("Automatically updated whenever the user record is saved."),
-    )
-
-    USERNAME_FIELD  = "email"
-    REQUIRED_FIELDS = ["full_name"]
-
-    objects = UserManager()
-
-    class Meta:
-        verbose_name        = _("user")
-        verbose_name_plural = _("users")
-        ordering            = ["-date_joined"]
-        indexes = [
-            models.Index(fields=["role"],       name="accounts_user_role_idx"),
-            models.Index(fields=["last_login"], name="accounts_user_last_login_idx"),
-        ]
-
-    def __str__(self) -> str:
-        return self.email
-
-    @property
-    def is_customer(self) -> bool:
-        return self.role == Role.CUSTOMER
-
-    @property
-    def is_admin(self) -> bool:
-        return self.role == Role.ADMIN
-
-    @property
-    def short_name(self) -> str:
-        """Return first word of full name, fall back to email."""
-        return self.full_name.split()[0] if self.full_name else self.email
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -133,6 +63,7 @@ class UserAddressQuerySet(models.QuerySet):
         return self.filter(user_id=user_id, is_default=True).first()
 
 
+
 class UserAddressManager(models.Manager):
 
     def get_queryset(self) -> UserAddressQuerySet:
@@ -140,6 +71,7 @@ class UserAddressManager(models.Manager):
 
     def default_for_user(self, user_id: int) -> "UserAddress | None":
         return self.get_queryset().default_for_user(user_id)
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -342,6 +274,7 @@ class UserAddress(TimeStampedModel):
         return self.phone or (self.user.profile.phone or "")
 
 
+
 # ─────────────────────────────────────────────────────────────────────────────
 # USER PROFILE
 # Defined after UserAddress so default_address property can reference
@@ -439,117 +372,6 @@ class UserProfile(TimeStampedModel):
         return UserAddress.objects.default_for_user(self.user_id)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# TOKEN BASE + CONCRETE TOKEN MODELS
-# ─────────────────────────────────────────────────────────────────────────────
-
-class BaseVerificationToken(models.Model):
-    """
-    Abstract base for all single-use expiring tokens.
-
-    Provides:
-        - token     : UUID, unique, indexed
-        - created_at: auto-set on creation
-        - expires_at: auto-set from expiry_hours in save()
-        - is_used   : flipped by mark_used()
-        - is_expired: property
-        - is_valid  : property (not used AND not expired)
-        - mark_used(): saves is_used=True atomically
-
-    Concrete subclasses must define:
-        - user          : ForeignKey or OneToOneField to User
-        - expiry_hours  : int class attribute (default: 24)
-        - Meta.verbose_name etc.
-    """
-
-    # Override in subclasses. Plain class attribute — NOT a DB field.
-    expiry_hours = 24
-
-    token = models.UUIDField(
-        _("token"),
-        default=uuid.uuid4,
-        unique=True,
-        editable=False,
-        db_index=True,
-    )
-    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
-    expires_at = models.DateTimeField(_("expires at"), null=True, blank=True)
-    is_used    = models.BooleanField(_("is used"), default=False)
-
-    class Meta:
-        abstract = True
-
-    def save(self, *args, **kwargs) -> None:
-        if not self.expires_at:
-            self.expires_at = timezone.now() + timedelta(hours=self.expiry_hours)
-        super().save(*args, **kwargs)
-
-    @property
-    def is_expired(self) -> bool:
-        return timezone.now() > self.expires_at
-
-    @property
-    def is_valid(self) -> bool:
-        """True only if token has not been used and has not expired."""
-        return not self.is_used and not self.is_expired
-
-    def mark_used(self) -> None:
-        """
-        Marks token as consumed. Call inside transaction.atomic()
-        alongside the action the token authorizes (e.g. setting
-        user.is_verified=True) to prevent replay attacks.
-        """
-        self.is_used = True
-        self.save(update_fields=["is_used"])
-
-
-class EmailVerificationToken(BaseVerificationToken):
-    """
-    One-time token for email address verification.
-    Expires after 24 hours.
-    """
-
-    expiry_hours = 24
-
-    user = models.ForeignKey(
-        User,
-        on_delete=models.CASCADE,
-        related_name="email_verification_tokens",
-        verbose_name=_("user"),
-    )
-
-    class Meta:
-        verbose_name        = _("email verification token")
-        verbose_name_plural = _("email verification tokens")
-        ordering            = ["-created_at"]
-
-    def __str__(self) -> str:
-        return f"Email verification for {self.user.email}"
-
-
-class PasswordResetToken(BaseVerificationToken):
-    """
-    Single-use token for password reset.
-    Expires after 1 hour — shorter window for security.
-    """
-
-    expiry_hours = 1
-
-    user = models.ForeignKey(
-        User,
-        on_delete=models.CASCADE,
-        related_name="password_reset_tokens",
-        verbose_name=_("user"),
-    )
-
-    class Meta:
-        verbose_name        = _("password reset token")
-        verbose_name_plural = _("password reset tokens")
-        ordering            = ["-created_at"]
-
-    def __str__(self) -> str:
-        return f"Password reset for {self.user.email}"
-
 
 class PendingEmailChange(BaseVerificationToken):
     """
@@ -611,248 +433,6 @@ class PendingEmailChange(BaseVerificationToken):
         return f"Email change: {self.user.email} → {self.new_email}"
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# LOGIN ACTIVITY (APPEND-ONLY AUDIT LOG)
-# ─────────────────────────────────────────────────────────────────────────────
-
-class UserLoginActivity(models.Model):
-    """
-    Immutable append-only log of every login attempt.
-
-    Records both successful and failed attempts with IP and
-    user agent for fraud detection and security auditing.
-
-    Rows are never updated after creation — INSERT only.
-    No TimeStampedModel — updated_at contradicts immutability.
-
-    Celery periodic task purges records older than 90 days
-    to prevent unbounded table growth.
-    """
-
-    user = models.ForeignKey(
-        User,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="login_activity",
-        verbose_name=_("user"),
-        help_text=_(
-            "SET NULL on delete — preserve security logs "
-            "even if user account is deleted."
-        ),
-    )
-    email_attempted = models.EmailField(
-        _("email attempted"),
-        help_text=_(
-            "Email submitted in the login form. "
-            "Stored separately from user FK — captures "
-            "attempts against non-existent accounts too."
-        ),
-    )
-    ip_address = models.GenericIPAddressField(
-        _("IP address"),
-        null=True,
-        blank=True,
-        help_text=_("Remote IP of the login request."),
-    )
-    user_agent = models.TextField(
-        _("user agent"),
-        blank=True,
-        default="",
-        help_text=_("Browser and device string from request headers."),
-    )
-    was_successful = models.BooleanField(
-        _("was successful"),
-        help_text=_("True if credentials were valid and user logged in."),
-    )
-    failure_reason = models.CharField(
-        _("failure reason"),
-        max_length=50,
-        blank=True,
-        default="",
-        help_text=_(
-            "Short code for failed attempts. "
-            "e.g. invalid_credentials, account_inactive, email_not_verified"
-        ),
-    )
-    created_at = models.DateTimeField(
-        _("created at"),
-        auto_now_add=True,
-        db_index=True,
-    )
-
-    class Meta:
-        verbose_name        = _("user login activity")
-        verbose_name_plural = _("user login activities")
-        ordering            = ["-created_at"]
-        indexes = [
-            models.Index(
-                fields=["user", "created_at"],
-                name="acc_user_created_idx",
-            ),
-            models.Index(
-                fields=["ip_address", "created_at"],
-                name="acc_ip_created_idx",
-            ),
-            models.Index(
-                fields=["was_successful", "created_at"],
-                name="acc_success_created_idx",
-            ),
-            # Compound index: "count failed attempts from this IP in last N minutes"
-            models.Index(
-                fields=["ip_address", "was_successful", "created_at"],
-                name="acc_ip_fail_rate_idx",
-            ),
-            # Compound index: "has this email been brute-forced recently"
-            models.Index(
-                fields=["email_attempted", "was_successful", "created_at"],
-                name="acc_email_fail_rate_idx",
-            ),
-        ]
-
-    def __str__(self) -> str:
-        status = "success" if self.was_successful else "failed"
-        return f"{self.email_attempted} — {status} — {self.created_at}"
-
-    def save(self, *args, **kwargs) -> None:
-        """
-        Guard against updates — this model is append-only.
-        Existing rows must never be modified after creation.
-        """
-        if self.pk:
-            raise ValueError(
-                "UserLoginActivity records are immutable "
-                "and cannot be updated."
-            )
-        super().save(*args, **kwargs)
-
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# SOCIAL ACCOUNT
-# ─────────────────────────────────────────────────────────────────────────────
-
-
-class SocialProvider(models.TextChoices):
-    GOOGLE   = "google",   _("Google")
-    FACEBOOK = "facebook", _("Facebook")
-    APPLE    = "apple",    _("Apple")
-
-
-class SocialAccount(TimeStampedModel):
-    user = models.ForeignKey(
-        User,
-        on_delete=models.CASCADE,
-        related_name="social_accounts",
-        verbose_name=_("user"),
-    )
-    provider = models.CharField(
-        _("provider"),
-        max_length=20,
-        choices=SocialProvider.choices,
-    )
-    provider_id = models.CharField(
-        _("provider user ID"),
-        max_length=255,
-    )
-    provider_email = models.EmailField(
-        _("provider email"),
-    )
-    is_provider_email_verified = models.BooleanField(
-        _("provider email verified"),
-        default=False,
-        help_text=_("True if the OAuth provider confirmed ownership of the email at login."),
-    )
-    avatar_url = models.URLField(
-        _("avatar URL"),
-        max_length=2048,
-        blank=True,
-        default="",
-    )
-    access_token = models.TextField(
-        _("access token"),
-        blank=True,
-        default="",
-    )
-    refresh_token = models.TextField(
-        _("refresh token"),
-        blank=True,
-        default="",
-    )
-    token_expires_at = models.DateTimeField(
-        _("token expires at"),
-        null=True,
-        blank=True,
-    )
-    extra_data = models.JSONField(
-        _("extra data"),
-        default=dict,
-        blank=True,
-        help_text=_("Raw OAuth profile payload returned by the provider for auditing and debugging."),
-    )
-    last_login_at = models.DateTimeField(
-        _("last login at"),
-        null=True,
-        blank=True,
-    )
-
-    class Meta:
-        verbose_name        = _("social account")
-        verbose_name_plural = _("social accounts")
-        ordering            = ["-created_at"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["provider", "provider_id"],
-                name="unique_provider_identity",
-            ),
-            models.UniqueConstraint(
-                fields=["user", "provider"],
-                name="unique_provider_per_user",
-            ),
-        ]
-        indexes = [
-            # Removed redundant composite indexes (already covered by UniqueConstraint)
-            models.Index(
-                fields=["provider"],
-                name="accounts_social_provider_idx",
-            ),
-        ]
-
-    def __str__(self) -> str:
-        return f"{self.user.email} via {self.get_provider_display()}"
-
-    def update_login_timestamp(self) -> None:
-        self.last_login_at = timezone.now()
-        self.save(update_fields=["last_login_at"])
-
-    def update_tokens(
-        self,
-        *,
-        access_token: str,
-        refresh_token: str = "",
-        token_expires_at=None,
-        extra_data: dict | None = None,
-    ) -> None:
-        self.access_token = access_token
-        self.refresh_token = refresh_token
-        self.token_expires_at = token_expires_at
-        
-        fields_to_update = ["access_token", "refresh_token", "token_expires_at"]
-        if extra_data is not None:
-            self.extra_data = extra_data
-            fields_to_update.append("extra_data")
-            
-        self.save(update_fields=fields_to_update)
-
-    @property
-    def is_token_expired(self) -> bool:
-        if not self.token_expires_at:
-            return False
-        return timezone.now() > self.token_expires_at
-
-
-
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # OTP SECURITY
@@ -864,6 +444,7 @@ class SecurityPurpose(models.TextChoices):
     CHANGE_PASSWORD = "change_password", _("Change Password")
     DELETE_ACCOUNT  = "delete_account",  _("Delete Account")
     VERIFY_NEW_EMAIL = "verify_new_email", _("Verify New Email") 
+
 
 
 class SecurityVerificationOTP(models.Model):
@@ -959,6 +540,7 @@ class SecurityVerificationOTP(models.Model):
     def mark_used(self) -> None:
         self.is_used = True
         self.save(update_fields=["is_used"])
+
 
 
 class SecurityVerifiedSession(models.Model):
