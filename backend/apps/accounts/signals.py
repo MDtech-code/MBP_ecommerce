@@ -5,12 +5,12 @@ import logging
 from typing import Any
 
 from django.contrib.auth.signals import user_login_failed
-from django.db.models.signals import post_save
+
 from django.dispatch import receiver
 
 
 
-logger = logging.getLogger("apps.accounts")
+logger = logging.getLogger(__name__)
 
 
 

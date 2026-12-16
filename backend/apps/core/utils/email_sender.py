@@ -1,7 +1,8 @@
-# apps/accounts/emails.py
+# apps/accounts/email_sender.py
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
 
 from django.conf import settings
@@ -34,7 +35,6 @@ def _base_context() -> dict:
 
 def _render_plain_text(html_content: str) -> str:
    
-    import re
     # Remove style blocks entirely — CSS has no place in plain text
     text = re.sub(r'<style[^>]*>.*?</style>', '', html_content, flags=re.DOTALL)
     # Replace block-level tags with newlines for readability
