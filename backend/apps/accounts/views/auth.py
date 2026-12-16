@@ -19,10 +19,9 @@ from rest_framework.response import Response
 from apps.core.api.views import BaseAPIView
 from apps.core.exceptions import DomainError
 from apps.core.permissions import IsNotAuthenticated
-from apps.core.timing import normalize_response_time
 from apps.core.throttles import CustomAnonRateThrottle
-from apps.common.utils.email_utils import mask_email
 from apps.core.utils.csrf_cookie import clear_csrf_cookie
+from apps.common.utils import mask_email,normalize_response_time
 
 from apps.accounts.throttles import RegisterEmailRateThrottle
 from apps.accounts.utils.cookie_utils import (
