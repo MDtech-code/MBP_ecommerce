@@ -10,12 +10,12 @@ import logging
 from django.utils.translation import gettext_lazy as _
 
 from rest_framework import status
-from rest_framework.permissions import IsNotAuthenticated
 from rest_framework.request import Request
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.api.views import BaseAPIView
+from apps.core.permissions import IsNotAuthenticated
 
 from apps.accounts.auth_strategies.registry import auth_strategy_registry
 from apps.accounts.services.social_auth import login_or_register_social_user

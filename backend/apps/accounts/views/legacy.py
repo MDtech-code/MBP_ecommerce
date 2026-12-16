@@ -1,16 +1,14 @@
-# apps/accounts/view.py
+# apps/accounts/views/legacy.py
 #
 # ─────────────────────────────────────────────────────────────────────────────
-# UNREVIEWED LEGACY VIEWS  (singular module = not yet reviewed)
+# UNREVIEWED LEGACY VIEWS
 #
-# The reviewed views live in the sibling package: apps/accounts/views/
+# The reviewed views live next to this file in the apps/accounts/views/ package:
 #   auth.py · email_verification.py · password_reset.py · social_auth.py
 #
-# Moving a workflow here -> views/<topic>.py is how it gets "reviewed".
+# Moving a workflow from here -> views/<topic>.py is how it gets "reviewed".
 # When this file is empty, delete it.
 #
-# NOTE: the plural package apps/accounts/views/ takes import precedence over
-# this module. Never recreate apps/accounts/views.py next to it.
 # Bodies below are verbatim from the old views.py (dead code, comments and
 # print statements intentionally left untouched).
 # ─────────────────────────────────────────────────────────────────────────────
@@ -33,8 +31,8 @@ from apps.core.api.views import BaseAPIView
 from apps.core.exceptions import DomainError
 
 from apps.accounts.services.otp_service import send_phone_otp, verify_phone_otp
-from .models import UserProfile
-from .services import (
+from ..models import UserProfile
+from ..services import (
     get_user_addresses,
     get_user_profile,
     update_user_profile,
@@ -44,7 +42,7 @@ from .services import (
     delete_user_address,
     set_default_address,
 )
-from .serializers import (
+from ..serializers import (
     SendPhoneOTPSerializer,
     VerifyPhoneOTPSerializer,
     UserSerializer,
