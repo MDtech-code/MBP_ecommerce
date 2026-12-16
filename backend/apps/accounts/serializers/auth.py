@@ -22,7 +22,7 @@ from apps.accounts.validators import (
 )
 
 
-logger = logging.getLogger("apps.accounts.serializers")
+logger = logging.getLogger(__name__)
 
 
 #! ─── Registration Serializer ──────────────────────────────────────────────────

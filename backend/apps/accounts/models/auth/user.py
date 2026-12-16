@@ -18,7 +18,7 @@ from apps.common.choices.role import Role
 from ...managers import UserManager
 
 
-logger = logging.getLogger("apps.accounts.models")
+logger = logging.getLogger(__name__)
 
 
 

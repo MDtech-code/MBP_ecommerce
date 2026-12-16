@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 
-logger = logging.getLogger("apps.accounts.serializers")
+logger = logging.getLogger(__name__)
 
 
 #! ─── Email Verification ────────────────────────────────────────────────────────

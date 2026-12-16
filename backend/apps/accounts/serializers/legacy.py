@@ -29,7 +29,7 @@ from ..models import User, UserProfile, UserAddress
 from ..validators import validate_email_format, validate_image_file, validate_pakistani_phone, validate_strong_password
 
 
-logger = logging.getLogger("apps.accounts.serializers")
+logger = logging.getLogger(__name__)
 
 
 

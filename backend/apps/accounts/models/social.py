@@ -18,7 +18,7 @@ from ..choices.social_provider import SocialProvider
 from .auth.user import User
 
 
-logger = logging.getLogger("apps.accounts.models")
+logger = logging.getLogger(__name__)
 
 
 

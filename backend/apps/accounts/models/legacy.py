@@ -43,7 +43,7 @@ from .auth.user import User
 from .auth.tokens import BaseVerificationToken
 
 
-logger = logging.getLogger("apps.accounts.models")
+logger = logging.getLogger(__name__)
 
 
 

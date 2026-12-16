@@ -13,7 +13,7 @@ from django.utils.translation import gettext_lazy as _
 from .user import User
 
 
-logger = logging.getLogger("apps.accounts.models")
+logger = logging.getLogger(__name__)
 
 
 
