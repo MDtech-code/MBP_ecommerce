@@ -1,7 +1,7 @@
 # apps/accounts/utils/cookie_utils.py
 from __future__ import annotations
 from urllib.parse import quote 
-from .session_policy import REMEMBER_ME_LIFETIME
+from .session_constants import REMEMBER_ME_LIFETIME
 
 
 # ── Cookie configuration ───────────────────────────────────────────────────────

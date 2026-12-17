@@ -157,8 +157,7 @@ def validate_pakistani_phone(value: str) -> str:
             code=ErrorCode.INVALID_PHONE,
         )
     return value
-from django.core.exceptions import ValidationError
-from apps.accounts.models import UserProfile
+
 
 def ensure_phone_uniqueness(phone: str, instance=None) -> str:
     """
@@ -174,6 +173,7 @@ def ensure_phone_uniqueness(phone: str, instance=None) -> str:
     Raises:
         ValidationError: If the phone number already exists.
     """
+    from apps.accounts.models import UserProfile
     qs = UserProfile.objects.filter(phone=phone)
     print(qs)
     if instance:

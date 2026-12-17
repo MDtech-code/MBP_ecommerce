@@ -5,8 +5,7 @@ from datetime import timedelta
 
 from apps.accounts.utils.cookie_utils import set_refresh_cookie, set_session_refresh_cookie
 
-REMEMBER_ME_CLAIM = "remember_me"
-REMEMBER_ME_LIFETIME = timedelta(days=7)
+from .session_constants import REMEMBER_ME_CLAIM,REMEMBER_ME_LIFETIME
 
 
 def apply_session_class(refresh, *, remember_me: bool):
