@@ -72,7 +72,7 @@ def validate_full_name(value: str) -> str:
     return name
 
 
-def validate_strong_password(value: str) -> str:
+def validate_strong_password(value: str,user=None) -> str:
     """
     Run Django's built-in password validators against the given value.
 
@@ -94,7 +94,7 @@ def validate_strong_password(value: str) -> str:
         ValidationError: If any configured password validator fails.
     """
     try:
-        django_validate_password(value)
+        django_validate_password(value,user)
     except ValidationError as exc:
         # Django may raise multiple messages — we preserve them all
         # but attach our unified code so frontend knows the category.

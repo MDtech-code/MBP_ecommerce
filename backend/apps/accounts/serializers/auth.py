@@ -14,6 +14,7 @@ from rest_framework import serializers
 from apps.accounts.validators import clean_email
 from apps.core.error_codes import ErrorCode
 from django.conf import settings
+from apps.accounts.models import User
 
 from apps.accounts.validators import (
     validate_email_format,
@@ -71,6 +72,14 @@ class RegisterSerializer(serializers.Serializer):
         return validate_strong_password(value)
 
     def validate(self, attrs: dict) -> dict:
+                # Similarity check needs the email, which is only available here.
+        try:
+            validate_strong_password(
+                attrs["password"],
+                user=User(email=attrs["email"]),
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": exc.messages})
         try:
             validate_passwords_match(attrs["password"], attrs["confirm_password"])
         except DjangoValidationError:
