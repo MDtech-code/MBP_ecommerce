@@ -82,8 +82,8 @@ def confirm_password_reset(
         mark_used() runs BEFORE set_password(). Both run inside one
         transaction.atomic() block, so if set_password() raises, the whole
         transaction rolls back and the token is NOT consumed — the user can
-        retry with the same link. Replay protection comes from the single
-        atomic commit, not from the ordering alone.
+        retry with the same link. Concurrent replay is prevented by
+        select_for_update() in the selector, not by this ordering.
 
     Phase 1 — Atomic transaction:
         1. Fetch token with select_related user
@@ -160,7 +160,7 @@ def confirm_password_reset(
                     status_code=400,
                 )
 
-            # Step 3: Mark used FIRST — replay attack prevention
+            # Step 3: Consume the token (row is already locked by the selector)
             token_obj.mark_used()
 
             # Step 4: Set new password

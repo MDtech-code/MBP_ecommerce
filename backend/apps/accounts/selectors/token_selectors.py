@@ -6,12 +6,13 @@ from apps.accounts.models import PasswordResetToken
 def get_verification_token_with_user(token_value: str) -> "EmailVerificationToken | None":
     """
     Return this token row with its user preloaded, or None if not found.
-    Locks the token row (not the user row). Must be called inside transaction.atomic().
+    Locks the token row and its user row, so is_verified is fresh after waiting
+    for a concurrent request. Must be called inside transaction.atomic().
     """
     return (
         EmailVerificationToken.objects
         .select_related("user")
-        .select_for_update(of=("self",))
+        .select_for_update(of=("self", "user"))
         .filter(token=token_value)
         .first()
     )
