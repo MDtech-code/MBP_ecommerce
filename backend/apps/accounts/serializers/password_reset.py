@@ -14,6 +14,7 @@ from rest_framework import serializers
 from apps.accounts.validators import clean_email
 from django.conf import settings
 from apps.core.error_codes import ErrorCode
+from .helpers import check_password_confirmation
 
 from apps.accounts.validators import (
     validate_passwords_match,
@@ -76,17 +77,5 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         return validate_strong_password(value)
 
     def validate(self, attrs: dict) -> dict:
-        try:
-            validate_passwords_match(attrs["password"], attrs["confirm_password"])
-        except DjangoValidationError:
-            raise serializers.ValidationError(
-                {
-                    "confirm_password": ErrorDetail(
-                        _("Passwords do not match."),
-                        code=ErrorCode.PASSWORD_MISMATCH,
-                    )
-                }
-            )
-        attrs.pop("confirm_password")
-        return attrs
+        return check_password_confirmation(attrs)
 
