@@ -13,6 +13,7 @@ from rest_framework.exceptions import ErrorDetail
 from rest_framework import serializers
 from apps.accounts.validators import clean_email
 from apps.core.error_codes import ErrorCode
+from django.conf import settings
 
 from apps.accounts.validators import (
     validate_email_format,
@@ -48,12 +49,12 @@ class RegisterSerializer(serializers.Serializer):
         }
     )
     password = serializers.CharField(
-        write_only=True,
-        min_length=8,
-        error_messages={
-            "blank": _("Password is required."),
-            "min_length": _("Password must be at least 8 characters."),
-        },
+    write_only=True,
+    min_length=settings.PASSWORD_MIN_LENGTH,
+    error_messages={
+        "blank": _("Password is required."),
+        "min_length": _("Password must be at least {min_length} characters."),
+    },
     )
     confirm_password = serializers.CharField(
         write_only=True,

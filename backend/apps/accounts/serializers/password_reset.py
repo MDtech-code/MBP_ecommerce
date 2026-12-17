@@ -12,7 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ErrorDetail
 from rest_framework import serializers
 from apps.accounts.validators import clean_email
-
+from django.conf import settings
 from apps.core.error_codes import ErrorCode
 
 from apps.accounts.validators import (
@@ -60,13 +60,13 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         error_messages={"invalid": _("Invalid reset token.")}
     )
     password = serializers.CharField(
-        write_only=True,
-        min_length=8,
-        error_messages={
-            "min_length": _("Password must be at least 8 characters."),
-            "blank": _("Password is required."),
-        },
-    )
+    write_only=True,
+    min_length=settings.PASSWORD_MIN_LENGTH,
+    error_messages={
+        "blank": _("Password is required."),
+        "min_length": _("Password must be at least {min_length} characters."),
+    },
+)
     confirm_password = serializers.CharField(
         write_only=True,
         error_messages={"blank": _("Please confirm your password.")},

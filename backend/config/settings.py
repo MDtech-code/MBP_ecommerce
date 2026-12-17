@@ -158,6 +158,7 @@ DATABASES = {
 
 
 # ─── Auth & Password ──────────────────────────────────
+PASSWORD_MIN_LENGTH = 8
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -165,6 +166,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        "OPTIONS": {"min_length": PASSWORD_MIN_LENGTH},
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
