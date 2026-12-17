@@ -12,7 +12,7 @@ from django.conf import settings
 
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
-
+from apps.accounts.utils import is_remember_me,apply_session_class
 from apps.accounts.selectors.user_selectors import get_user_by_id
 
 logger = logging.getLogger(__name__)
@@ -105,9 +105,7 @@ def refresh_access_token(*, refresh_token: str | None) -> dict[str, Any]:
             # Preserve the session class: a remember-me login rotates into
             # another 7-day token (claim re-applied); a normal login stays
             # at the settings default (1 day).
-            if token.payload.get("remember_me"):
-                new_refresh["remember_me"] = True
-                new_refresh.set_exp(lifetime=timedelta(days=7))
+            apply_session_class(new_refresh, remember_me=is_remember_me(token))
 
             logger.info(
                 "Refresh token rotated successfully",
@@ -130,4 +128,5 @@ def refresh_access_token(*, refresh_token: str | None) -> dict[str, Any]:
         "access": new_access,
         "new_refresh": new_refresh,
         "rotation_enabled": rotation_enabled,
+        "remember_me": is_remember_me(token),
     }

@@ -22,6 +22,7 @@ from apps.core.permissions import IsNotAuthenticated
 from apps.core.throttles import CustomAnonRateThrottle
 from apps.core.utils.csrf_cookie import clear_csrf_cookie
 from apps.common.utils import mask_email,normalize_response_time
+from apps.accounts.utils import attach_refresh_cookie
 
 from apps.accounts.throttles import RegisterEmailRateThrottle
 from apps.accounts.utils.cookie_utils import (
@@ -178,10 +179,7 @@ class LoginView(BaseAPIView):
             message=_("Login successful."),
         )
 
-        if result["remember_me"]:
-            set_refresh_cookie(response, result["refresh"])          # 7 days
-        else:
-            set_session_refresh_cookie(response, result["refresh"])  # tab close
+        attach_refresh_cookie(response, result["refresh"], remember_me=result["remember_me"])   
         return response
 
 
@@ -277,7 +275,7 @@ class TokenRefreshView(BaseAPIView):
         # If rotation happened — set new refresh cookie.
         # If rotation disabled — cookie unchanged.
         if result["rotation_enabled"] and result["new_refresh"]:
-            set_refresh_cookie(response, result["new_refresh"])
+            attach_refresh_cookie(response, result["new_refresh"], remember_me=result["remember_me"])
         elif result["rotation_enabled"] and not result["new_refresh"]:
             # Rotation was attempted but failed (user deleted etc.)
             # Cookie already cleared by service raising DomainError.

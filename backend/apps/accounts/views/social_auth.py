@@ -20,6 +20,7 @@ from apps.core.permissions import IsNotAuthenticated
 from apps.accounts.auth_strategies.registry import auth_strategy_registry
 from apps.accounts.services.social_auth import login_or_register_social_user
 from apps.accounts.utils.cookie_utils import set_refresh_cookie
+from apps.accounts.utils import apply_session_class,attach_refresh_cookie
 from apps.accounts.serializers import (
     SocialAuthSerializer,
     UserSerializer,
@@ -47,8 +48,8 @@ class SocialAuthView(BaseAPIView):
     Success 200:
         {
             "access":  "<jwt_access_token>",
-            "refresh": "<jwt_refresh_token>"
         }
+        The refresh token is set in an HttpOnly cookie, never in the body.
 
     Errors:
         400 — Missing fields, invalid token, unsupported provider,
@@ -80,7 +81,9 @@ class SocialAuthView(BaseAPIView):
         strategy    = auth_strategy_registry.get(provider)
         social_data = strategy.authenticate(token)
         user        = login_or_register_social_user(social_data)
+        remember_me = serializer.validated_data.get("remember_me", False)
         refresh = RefreshToken.for_user(user)
+        apply_session_class(refresh, remember_me=remember_me)
 
         logger.info(
             "Social auth success",
@@ -99,6 +102,6 @@ class SocialAuthView(BaseAPIView):
         )
 
         # Refresh token in HttpOnly cookie — never in response body
-        set_refresh_cookie(response, str(refresh))
+        attach_refresh_cookie(response, refresh, remember_me=remember_me)
 
         return response

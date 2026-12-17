@@ -8,7 +8,7 @@ from django.contrib.auth import authenticate
 from datetime import timedelta
 
 from rest_framework_simplejwt.tokens import RefreshToken
-
+from apps.accounts.utils import apply_session_class
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 
@@ -146,9 +146,8 @@ def login_user(
     # ── Step 5: Generate JWT tokens ────────────────────────────────────────────
     try:
         refresh = RefreshToken.for_user(user)
-        if remember_me:
-            refresh["remember_me"] = True
-            refresh.set_exp(lifetime=timedelta(days=7))
+        print(f"jani {remember_me} true ha kiya ")
+        apply_session_class(refresh, remember_me=remember_me)
     except Exception:
         logger.exception(
             "Failed to generate JWT token during login",

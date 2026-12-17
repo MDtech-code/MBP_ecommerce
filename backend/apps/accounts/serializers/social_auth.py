@@ -42,6 +42,7 @@ class SocialAuthSerializer(serializers.Serializer):
     token = serializers.CharField(
         error_messages={"blank": _("Token is required.")}
     )
+    remember_me = serializers.BooleanField(required=False, default=False)
 
     def validate_provider(self, value: str) -> str:
         normalized = value.strip().lower()
