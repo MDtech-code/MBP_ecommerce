@@ -9,7 +9,7 @@ import logging
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
-
+from apps.accounts.validators import clean_email
 
 logger = logging.getLogger(__name__)
 
@@ -52,5 +52,5 @@ class ResendVerificationSerializer(serializers.Serializer):
     )
 
     def validate_email(self, value: str) -> str:
-        return value.lower().strip()
+        return clean_email(value)
 

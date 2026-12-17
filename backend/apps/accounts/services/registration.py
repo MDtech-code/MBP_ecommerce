@@ -19,7 +19,7 @@ from apps.accounts.tasks import send_verification_email_task
 from apps.accounts.selectors.user_selectors import email_exists,create_user_profile
 from apps.accounts.selectors.token_selectors import create_verification_token
 from apps.cart.selectors.cart import create_cart_for_user
-
+from apps.accounts.validators import clean_email
 from apps.core.exceptions import DomainError,ConflictError
 from apps.common.utils.email_utils import mask_email
 
@@ -43,7 +43,7 @@ def register_user(
             IntegrityError race net).
     """
     
-    email = email.lower().strip()
+    email = clean_email(email)
     full_name = " ".join(full_name.strip().split())
     log_context = {"email": mask_email(email)}
 

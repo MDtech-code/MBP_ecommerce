@@ -10,6 +10,12 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.error_codes import ErrorCode
 
+
+
+def clean_email(email: str) -> str:
+    """Return the canonical form of an email. Does not validate."""
+    return email.lower().strip()
+
 def validate_email_format(email: str) -> str:
     """
     Responsibilities:
@@ -28,7 +34,7 @@ def validate_email_format(email: str) -> str:
     """
     
 
-    email = email.lower().strip()
+    email = clean_email(email)
     
 
     pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'

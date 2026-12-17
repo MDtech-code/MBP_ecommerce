@@ -9,6 +9,7 @@ from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 from .base import BaseAuthStrategy, SocialUserData
 from .registry import auth_strategy_registry
+from apps.accounts.validators import clean_email
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +72,7 @@ class FacebookAuthStrategy(BaseAuthStrategy):
         )
 
     def _normalize(self, profile: dict) -> SocialUserData:
-        email = profile.get("email", "").lower().strip()
+        email = clean_email(profile.get("email", ""))
 
         if not email:
             raise DomainError(

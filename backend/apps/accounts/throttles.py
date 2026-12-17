@@ -2,6 +2,7 @@
 from rest_framework.throttling import SimpleRateThrottle
 
 from apps.core.throttles import RateLimitInfoMixin
+from apps.accounts.validators import clean_email
 
 
 class EmailRateThrottleBase(RateLimitInfoMixin, SimpleRateThrottle):
@@ -26,7 +27,7 @@ class EmailRateThrottleBase(RateLimitInfoMixin, SimpleRateThrottle):
     scope: str  # policy contract: every subclass must declare its scope
 
     def get_cache_key(self, request, view):
-        email = (request.data.get("email") or "").strip().lower()
+        email = clean_email(request.data.get("email") or "")
         if not email:
             return None
         return self.cache_format % {"scope": self.scope, "ident": email}

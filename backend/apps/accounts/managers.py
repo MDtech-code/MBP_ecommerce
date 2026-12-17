@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth.base_user import BaseUserManager
 from django.utils.translation import gettext_lazy as _
-
+from apps.accounts.validators import clean_email
 from apps.common.choices.role import Role
 
 if TYPE_CHECKING:
@@ -55,7 +55,7 @@ class UserManager(BaseUserManager):
         # Normalize at the manager level as the final line of defense —
         # regardless of whether input came from a serializer, management
         # command, shell, or fixture.
-        email = self.normalize_email(email).lower().strip()
+        email = clean_email(self.normalize_email(email))
         full_name = " ".join(full_name.strip().split())
 
         user = self.model(email=email, full_name=full_name, **extra_fields)

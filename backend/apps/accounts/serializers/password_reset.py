@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ErrorDetail
 from rest_framework import serializers
+from apps.accounts.validators import clean_email
 
 from apps.core.error_codes import ErrorCode
 
@@ -40,7 +41,7 @@ class PasswordResetRequestSerializer(serializers.Serializer):
     )
 
     def validate_email(self, value: str) -> str:
-        return value.lower().strip()
+        return clean_email(value)
 
 
 

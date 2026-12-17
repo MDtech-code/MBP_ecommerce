@@ -7,6 +7,7 @@ from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 from .base import BaseAuthStrategy, SocialUserData
 from .registry import auth_strategy_registry
+from apps.accounts.validators import clean_email
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ class GoogleAuthStrategy(BaseAuthStrategy):
         return SocialUserData(
             provider_id                = payload["sub"],
             provider                   = "google",
-            email                      = payload["email"].lower().strip(),
+            email                      = clean_email(payload["email"]),
             full_name                  = full_name,
             avatar_url                 = payload.get("picture", ""),
             access_token               = "",
