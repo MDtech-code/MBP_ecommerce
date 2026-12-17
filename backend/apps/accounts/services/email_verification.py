@@ -188,9 +188,8 @@ def resend_verification(*, email: str) -> None:
     log_context = {}
 
     # ── User lookup ────────────────────────────────────────────────────────────
-    try:
-        user = get_user_by_email(email)
-    except User.DoesNotExist:
+    user = get_user_by_email(email)
+    if user is None:
         logger.debug(
             "Resend verification — email not registered (silent no-op)",
             extra=log_context,
