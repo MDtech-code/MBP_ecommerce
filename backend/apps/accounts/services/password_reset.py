@@ -102,7 +102,7 @@ def confirm_password_reset(
         DomainError: Token not found (400), expired (400), already used (400).
         Exception:   Any unexpected error is logged and re-raised.
     """
-    log_context = {"token": str(token_value)}
+    log_context = {}  # token value is a credential — never logged
 
     # ── Phase 1: Atomic transaction ────────────────────────────────────────────
     try:

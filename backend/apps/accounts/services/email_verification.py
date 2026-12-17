@@ -50,7 +50,7 @@ def verify_email(*, token_value: str) -> bool:
     """
 
 
-    log_context = {"token": str(token_value)}
+    log_context = {}  # token value is a credential — never logged
 
     # ── Phase 1: Atomic transaction ────────────────────────────────────────────
     try:
