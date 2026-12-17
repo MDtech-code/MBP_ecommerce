@@ -22,11 +22,17 @@ interface ProviderButtonConfig {
   iconClass?: string;
 }
 
-export default function SocialLogin() {
+export default function SocialLogin({ rememberMe }: { rememberMe: boolean }) {
   const { handleSocialAuth, isPending, formError, reset } = useSocialAuth();
 
-  const google = useGoogleAuth({ onToken: handleSocialAuth });
-  const facebook = useFacebookAuth({ onToken: handleSocialAuth });
+
+  // The provider hooks only know (provider, token). Bind the login form's
+  // remember-me flag here so it reaches the request.
+  const onToken = (provider: SocialProvider, token: string) =>
+    handleSocialAuth(provider, token, rememberMe);
+
+  const google = useGoogleAuth({ onToken });
+  const facebook = useFacebookAuth({ onToken });
 
   const providerButtons: ProviderButtonConfig[] = [
     { id: "google", label: "Google", Icon: FcGoogle, handle: google },

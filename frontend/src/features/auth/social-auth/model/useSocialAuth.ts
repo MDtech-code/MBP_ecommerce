@@ -19,7 +19,7 @@ export interface SocialProviderHandle {
 }
 
 interface UseSocialAuthResult {
-  handleSocialAuth: (provider: SocialProvider, token: string) => void;
+  handleSocialAuth: (provider: SocialProvider, token: string, rememberMe?: boolean) => void;
   isPending: boolean;
   formError: string | null;
   formErrorCode: string | null;
@@ -42,12 +42,16 @@ export function useSocialAuth(): UseSocialAuthResult {
   const formError: string | null = normalized?.errors?.non_fields?.message ?? null;
   const formErrorCode: string | null = normalized?.errors?.non_fields?.code ?? null;
 
-  const handleSocialAuth = (provider: SocialProvider, token: string): void => {
+    const handleSocialAuth = (
+    provider: SocialProvider,
+    token: string,
+    rememberMe = false,
+  ): void => {
     // Clear the previous attempt's error before a new one flies.
     reset();
 
     socialLogin(
-      { provider, token },
+      { provider, token, remember_me: rememberMe },
       {
         onSuccess: (data) => {
           // Trust boundary: services are still plain JS. One cast at the

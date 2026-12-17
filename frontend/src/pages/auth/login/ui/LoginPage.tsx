@@ -123,7 +123,7 @@ export default function Login() {
           </Link>
         </div>
 
-        <SocialLogin />
+        <SocialLogin rememberMe={form.remember_me} />
 
         <button
           type="submit"
