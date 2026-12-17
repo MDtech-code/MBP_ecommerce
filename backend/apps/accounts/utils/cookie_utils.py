@@ -1,6 +1,7 @@
 # apps/accounts/utils/cookie_utils.py
 from __future__ import annotations
 from urllib.parse import quote 
+from .session_policy import REMEMBER_ME_LIFETIME
 
 
 # ── Cookie configuration ───────────────────────────────────────────────────────
@@ -12,7 +13,7 @@ COOKIE_SETTINGS = {
     "httponly": True,
     "secure":True,
     "samesite": "Lax",
-    "max_age": 7 * 24 * 60 * 60,  
+    "max_age": REMEMBER_ME_LIFETIME,  
     "path": "/api/accounts/",
 }
 
