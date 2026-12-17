@@ -15,6 +15,7 @@ from apps.accounts.validators import clean_email
 from apps.core.error_codes import ErrorCode
 from django.conf import settings
 from apps.accounts.models import User
+from .helpers  import check_password_confirmation,check_password_strength
 
 from apps.accounts.validators import (
     validate_email_format,
@@ -72,28 +73,10 @@ class RegisterSerializer(serializers.Serializer):
         return validate_strong_password(value)
 
     def validate(self, attrs: dict) -> dict:
-                # Similarity check needs the email, which is only available here.
-        try:
-            validate_strong_password(
-                attrs["password"],
-                user=User(email=attrs["email"]),
-            )
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError({"password": exc.messages})
-        try:
-            validate_passwords_match(attrs["password"], attrs["confirm_password"])
-        except DjangoValidationError:
-            raise serializers.ValidationError(
-                {
-                    "confirm_password": ErrorDetail(
-                        _("Passwords do not match."),
-                        code=ErrorCode.PASSWORD_MISMATCH,
-                    )
-                }
-            )
-        attrs.pop("confirm_password")
-        return attrs
-
+        # Similarity check needs the email, which is only available here.
+        check_password_strength(attrs["password"], user=User(email=attrs["email"]))
+        return check_password_confirmation(attrs)
+       
 
 
 # ─── Login Serializer ─────────────────────────────────────────────────────────
