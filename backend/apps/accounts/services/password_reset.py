@@ -5,7 +5,7 @@ import logging
 
 from django.db import transaction
 
-from apps.accounts.models import User
+from apps.accounts.models import TokenProblem, User
 from apps.accounts.selectors.token_selectors import (
     create_password_reset_token,
     get_password_reset_token_with_user,
@@ -78,10 +78,12 @@ def confirm_password_reset(
     """
     Complete a password reset using a reset token.
 
-    Operation order is critical for security:
-        mark_used() BEFORE set_password() — if set_password fails,
-        token is already consumed. User must request a new reset.
-        This prevents replay attacks on a partially failed reset.
+    Operation order inside the transaction:
+        mark_used() runs BEFORE set_password(). Both run inside one
+        transaction.atomic() block, so if set_password() raises, the whole
+        transaction rolls back and the token is NOT consumed — the user can
+        retry with the same link. Replay protection comes from the single
+        atomic commit, not from the ordering alone.
 
     Phase 1 — Atomic transaction:
         1. Fetch token with select_related user
@@ -100,7 +102,7 @@ def confirm_password_reset(
         DomainError: Token not found (400), expired (400), already used (400).
         Exception:   Any unexpected error is logged and re-raised.
     """
-    log_context = {"token": str(token_value)}
+    log_context = {}  # token value is a credential — never logged
 
     # ── Phase 1: Atomic transaction ────────────────────────────────────────────
     try:
@@ -122,8 +124,9 @@ def confirm_password_reset(
             user = token_obj.user
             log_context["user_id"] = user.id
 
-            # Step 2a: Check expiry
-            if token_obj.is_expired:
+            # Step 2: Handle token problem (expired, or used)
+            problem = token_obj.problem
+            if problem is TokenProblem.EXPIRED:
                 logger.warning(
                     "Password reset confirm failed — token expired",
                     extra=log_context,
@@ -134,14 +137,25 @@ def confirm_password_reset(
                     status_code=400,
                 )
 
-            # Step 2b: Check already used
-            if token_obj.is_used:
+            if problem is TokenProblem.USED:
                 logger.warning(
                     "Password reset confirm failed — token already used",
                     extra=log_context,
                 )
                 raise DomainError(
                     "Reset token has already been used. Please request a new one.",
+                    code=ErrorCode.TOKEN_INVALID,
+                    status_code=400,
+                )
+
+            if problem is not None:
+                # Fail closed: an unhandled problem must never fall through to success.
+                logger.warning(
+                    "Password reset confirm failed — unhandled token problem",
+                    extra=log_context,
+                )
+                raise DomainError(
+                    "Invalid or expired reset token.",
                     code=ErrorCode.TOKEN_INVALID,
                     status_code=400,
                 )

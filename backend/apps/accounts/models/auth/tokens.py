@@ -5,6 +5,7 @@
 # Moved verbatim from the old apps/accounts/models.py.
 from __future__ import annotations
 
+import enum
 import logging
 import uuid
 
@@ -21,6 +22,12 @@ from .user import User
 logger = logging.getLogger(__name__)
 
 
+class TokenProblem(enum.Enum):
+    """Why a verification token can no longer be used. None means usable."""
+
+    EXPIRED = "expired"
+    USED = "used"
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # TOKEN BASE + CONCRETE TOKEN MODELS
@@ -36,7 +43,8 @@ class BaseVerificationToken(models.Model):
         - expires_at: auto-set from expiry_hours in save()
         - is_used   : flipped by mark_used()
         - is_expired: property
-        - is_valid  : property (not used AND not expired)
+        - problem   : property, TokenProblem.EXPIRED / TokenProblem.USED / None
+        - is_valid  : property (problem is None)
         - mark_used(): saves is_used=True atomically
 
     Concrete subclasses must define:
@@ -72,9 +80,21 @@ class BaseVerificationToken(models.Model):
         return timezone.now() > self.expires_at
 
     @property
+    def problem(self) -> "TokenProblem | None":
+        """
+        The reason this token cannot be used, or None if it is usable.
+        Expiry is checked first, so an expired and used token reports EXPIRED.
+        """
+        if self.is_expired:
+            return TokenProblem.EXPIRED
+        if self.is_used:
+            return TokenProblem.USED
+        return None
+
+    @property
     def is_valid(self) -> bool:
         """True only if token has not been used and has not expired."""
-        return not self.is_used and not self.is_expired
+        return self.problem is None
 
     def mark_used(self) -> None:
         """

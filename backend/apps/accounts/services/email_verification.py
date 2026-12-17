@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 
 from django.db import transaction
-from apps.accounts.models import EmailVerificationToken
+from apps.accounts.models import EmailVerificationToken, TokenProblem
 from apps.accounts.tasks import send_welcome_email_task
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
@@ -50,16 +50,15 @@ def verify_email(*, token_value: str) -> bool:
     """
 
 
-    log_context = {"token": str(token_value)}
+    log_context = {}  # token value is a credential — never logged
 
     # ── Phase 1: Atomic transaction ────────────────────────────────────────────
     try:
         with transaction.atomic():
 
-            #! Step 1: Fetch token
-            try:
-                token_obj = get_verification_token_with_user(token_value)
-            except EmailVerificationToken.DoesNotExist:
+            #! Step 1: Fetch token — selector returns None when not found
+            token_obj = get_verification_token_with_user(token_value)
+            if token_obj is None:
                 logger.warning(
                     "Email verification failed — token not found",
                     extra=log_context,
@@ -73,8 +72,9 @@ def verify_email(*, token_value: str) -> bool:
             user = token_obj.user
             log_context["user_id"] = user.id
 
-            #! Step 2a: Check expiry
-            if token_obj.is_expired:
+            #! Step 2: Handle token problem (expired, or used)
+            problem = token_obj.problem
+            if problem is TokenProblem.EXPIRED:
                 logger.warning(
                     "Email verification failed — token expired",
                     extra=log_context,
@@ -85,25 +85,36 @@ def verify_email(*, token_value: str) -> bool:
                     status_code=400,
                 )
 
-            #! Step 2b: Check already used
-            if token_obj.is_used:
-                    # Consumed token, but if its user is already verified the goal was
-                    # achieved — treat repeat clicks, retries and lost responses as success.
-                    if token_obj.user.is_verified:
-                        logger.info(
-                            "Email verification — token already used, user already verified (idempotent success)",
-                            extra=log_context,
-                        )
-                        return False
-                    logger.warning(
-                        "Email verification failed — token already used",
+            if problem is TokenProblem.USED:
+                # Consumed token, but if its user is already verified the goal was
+                # achieved — treat repeat clicks, retries and lost responses as success.
+                if user.is_verified:
+                    logger.info(
+                        "Email verification — token already used, user already verified (idempotent success)",
                         extra=log_context,
                     )
-                    raise DomainError(
-                        "This verification token has already been used.",
-                        code=ErrorCode.TOKEN_INVALID,
-                        status_code=400,
-                    )
+                    return False
+                logger.warning(
+                    "Email verification failed — token already used",
+                    extra=log_context,
+                )
+                raise DomainError(
+                    "This verification token has already been used.",
+                    code=ErrorCode.TOKEN_INVALID,
+                    status_code=400,
+                )
+
+            if problem is not None:
+                # Fail closed: an unhandled problem must never fall through to success.
+                logger.warning(
+                    "Email verification failed — unhandled token problem",
+                    extra=log_context,
+                )
+                raise DomainError(
+                    "Invalid or expired verification token.",
+                    code=ErrorCode.TOKEN_INVALID,
+                    status_code=400,
+                )
 
             #! Step 2c: Already verified 
             if user.is_verified:

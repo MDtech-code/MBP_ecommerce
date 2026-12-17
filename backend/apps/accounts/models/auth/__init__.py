@@ -14,6 +14,7 @@ from .tokens import (
     BaseVerificationToken,
     EmailVerificationToken,
     PasswordResetToken,
+    TokenProblem,
 )
 from .login_activity import UserLoginActivity
 
@@ -23,5 +24,6 @@ __all__ = [
     "BaseVerificationToken",
     "EmailVerificationToken",
     "PasswordResetToken",
+    "TokenProblem",
     "UserLoginActivity",
 ]

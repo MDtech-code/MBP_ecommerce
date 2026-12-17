@@ -4,10 +4,14 @@ from apps.accounts.models import PasswordResetToken
 
 
 def get_verification_token_with_user(token_value: str) -> "EmailVerificationToken | None":
-    """Return this token row with its user preloaded, or None if not found."""
+    """
+    Return this token row with its user preloaded, or None if not found.
+    Locks the token row (not the user row). Must be called inside transaction.atomic().
+    """
     return (
         EmailVerificationToken.objects
         .select_related("user")
+        .select_for_update(of=("self",))
         .filter(token=token_value)
         .first()
     )
@@ -33,10 +37,14 @@ def create_password_reset_token(user) -> "PasswordResetToken":
 
 
 def get_password_reset_token_with_user(token_value: str) -> "PasswordResetToken | None":
-    """Return this reset token row with its user preloaded, or None if not found."""
+    """
+    Return this reset token row with its user preloaded, or None if not found.
+    Locks the token row (not the user row). Must be called inside transaction.atomic().
+    """
     return (
         PasswordResetToken.objects
         .select_related("user")
+        .select_for_update(of=("self",))
         .filter(token=token_value)
         .first()
     )
