@@ -71,6 +71,7 @@ class BaseVerificationToken(models.Model):
         abstract = True
 
     def save(self, *args, **kwargs) -> None:
+        print(f'jani ya {self.expires_at} ha ')
         if not self.expires_at:
             self.expires_at = timezone.now() + timedelta(hours=self.expiry_hours)
         super().save(*args, **kwargs)

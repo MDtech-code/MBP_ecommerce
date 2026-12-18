@@ -46,7 +46,7 @@ class PasswordResetRequestView(BaseAPIView):
     """
 
     permission_classes = [AllowAny]
-    throttle_classes   = [CustomAnonRateThrottle, PasswordResetEmailRateThrottle]
+    # throttle_classes   = [CustomAnonRateThrottle, PasswordResetEmailRateThrottle]
     serializer_class = PasswordResetRequestSerializer
 
     def post(self, request: Request) -> Response:

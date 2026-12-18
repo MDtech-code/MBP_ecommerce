@@ -109,7 +109,7 @@ class ResendVerificationView(BaseAPIView):
     """
 
     permission_classes = [AllowAny]
-    throttle_classes = [CustomAnonRateThrottle, ResendEmailRateThrottle]
+    # throttle_classes = [CustomAnonRateThrottle, ResendEmailRateThrottle]
     serializer_class = ResendVerificationSerializer
 
     def post(self, request: Request) -> Response:

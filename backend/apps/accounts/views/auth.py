@@ -55,7 +55,7 @@ class RegisterView(BaseAPIView):
 
 
     permission_classes = [IsNotAuthenticated]
-    throttle_classes = [CustomAnonRateThrottle,RegisterEmailRateThrottle]
+    # throttle_classes = [CustomAnonRateThrottle,RegisterEmailRateThrottle]
     serializer_class = RegisterSerializer
 
     def post(self, request: Request) -> Response:
@@ -256,7 +256,7 @@ class TokenRefreshView(BaseAPIView):
     """
 
     permission_classes = [AllowAny]
-    throttle_classes   = [CustomAnonRateThrottle]
+    # throttle_classes   = [CustomAnonRateThrottle]
 
     def post(self, request: Request) -> Response:
         log_context = {"request_id": request.id}
