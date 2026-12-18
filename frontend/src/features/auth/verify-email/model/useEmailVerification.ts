@@ -68,11 +68,8 @@ export function useEmailVerification() {
   // Derived UI state — token present + no outcome yet = mid-verification.
   const isVerifying = !!tokenFromUrl && phase === "idle";
 
-  const verifyNormalized = verifyErr ? normalizeError(verifyErr) : null;
-  const verifyErrorMsg =
-    verifyNormalized?.errors?.non_fields?.message ??
-    verifyNormalized?.message ??
-    null;
+  const normalized = verifyErr ? normalizeError(verifyErr) : null;
+  const verifyErrorMsg = verifyErr ?? normalized?.message ?? null;
 
   return {
     tokenFromUrl,
