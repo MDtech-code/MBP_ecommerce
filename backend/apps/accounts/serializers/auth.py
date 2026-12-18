@@ -15,7 +15,7 @@ from apps.accounts.validators import clean_email
 from apps.core.error_codes import ErrorCode
 from django.conf import settings
 from apps.accounts.models import User
-from .helpers  import check_password_confirmation,check_password_strength
+from .password_checks  import check_password_confirmation,check_password_strength
 
 from apps.accounts.validators import (
     validate_email_format,

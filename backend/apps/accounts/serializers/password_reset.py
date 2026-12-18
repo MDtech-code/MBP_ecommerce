@@ -14,7 +14,7 @@ from rest_framework import serializers
 from apps.accounts.validators import clean_email
 from django.conf import settings
 from apps.core.error_codes import ErrorCode
-from .helpers import check_password_confirmation
+from .password_checks import check_password_confirmation
 
 from apps.accounts.validators import (
     validate_passwords_match,
