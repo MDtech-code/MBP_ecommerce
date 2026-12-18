@@ -2,6 +2,7 @@
 // logout in one tab logs out everywhere; login propagates the same way.
 
 import { clearAuth, AUTH_EVENT_KEY,  markLoggedOut, clearLoggedOut,type AuthEvent } from "./authToken";
+import { resetLocalAuth } from "./authSession";
 
 // Type guard: JSON.parse gives `unknown`; this check narrows it to AuthEvent.
 const isAuthEvent = (value: unknown): value is AuthEvent => {
@@ -21,8 +22,7 @@ export const initAuthSync = (): (() => void) => {
       if (!isAuthEvent(parsed)) return;
 
       if (parsed.type === "LOGOUT") {
-        markLoggedOut();
-        clearAuth();
+        resetLocalAuth();
         window.location.href = "/login";
       }
 
