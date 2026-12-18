@@ -1,6 +1,6 @@
 // rules.ts — validation rules. One rule = one function: value in,
 // error sentence or null out (null = pass).
-
+import { PASSWORD_MIN_LENGTH } from "./passwordPolicy";
 export type Rule = (value: string) => string | null;
 
 export type FieldRules = Record<string, Rule[]>;
@@ -34,8 +34,8 @@ export const fullName: Rule = (value) => {
 
 export const strongPassword: Rule = (value) => {
   if (!value) return null;
-  if (value.length < 8) {
-    return "Password must be at least 8 characters long.";
+  if (value.length < PASSWORD_MIN_LENGTH) {
+    return `Password must be at least ${PASSWORD_MIN_LENGTH} characters long.`;
   }
   if (/^\d+$/.test(value)) {
     return "Password cannot be entirely numeric.";
