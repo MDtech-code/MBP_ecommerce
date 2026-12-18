@@ -10,5 +10,6 @@ export {
   ErrorCode,
 } from "./transformers";
 export { api, authClient } from "./client";
+export { REFRESH_TOKEN_PATH } from "./endpoints";
 export { ensureCsrfToken } from "./csrf";
 export * from "./types";

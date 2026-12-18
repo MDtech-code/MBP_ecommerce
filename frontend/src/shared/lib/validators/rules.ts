@@ -3,6 +3,7 @@
 import { PASSWORD_MIN_LENGTH } from "./passwordPolicy";
 import { MSG } from "./messages";
 import { isTooSimilarToEmail } from "./passwordSimilarity";
+import { normalizeEmail } from "./normalize";
 
 export type Rule = (value: string) => string | null;
 
@@ -20,7 +21,7 @@ export const required: Rule = (value) => {
 export const emailFormat: Rule = (value) => {
   if (!value) return null;
   const pattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-  if (!pattern.test(value.trim())) {
+  if (!pattern.test(normalizeEmail(value))) {
     return MSG.invalidEmail;
   }
   return null;

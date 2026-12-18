@@ -6,7 +6,7 @@ import type { ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRegister } from "@features/auth";
 import { ErrorCode } from "@shared/api";
-import { run, registerSchema } from "@shared/lib/validators";
+import { run, registerSchema, normalizeEmailField } from "@shared/lib/validators";
 import { useAuthFormCore } from "../../model/useAuthFormCore";
 
 export type RegisterFormValues = {
@@ -49,6 +49,7 @@ export function useRegisterForm() {
     validate: validateRegister,
     validateField: validateRegisterField,
     mutation: { isPending, isError, error },
+    normalize: normalizeEmailField,
     submit: (values, { onSettled }) =>
       register(values, {
         onSettled,

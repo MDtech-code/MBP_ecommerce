@@ -6,7 +6,7 @@ import type { ChangeEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useLogin } from "../../api/useAuthMutations";
 import { getCookie, COOKIE_NAMES, readHistoryState } from "@shared/lib";
-import { run, loginSchema } from "@shared/lib/validators";
+import { run, loginSchema, normalizeEmail, normalizeEmailField } from "@shared/lib/validators";
 import { useEmailResend } from "../../model/useEmailResend";
 import { useAuthFormCore } from "../../model/useAuthFormCore";
 
@@ -75,6 +75,7 @@ export function useLoginForm() {
     validate: validateLogin,
     validateField: validateLoginField,
     mutation: { isPending, isError, error },
+    normalize: normalizeEmailField,
     submit: (values, { onSettled }) => {
       reset(); // stale server errors die when a new attempt starts
 
@@ -112,7 +113,7 @@ export function useLoginForm() {
     // NOTE: no reset() on purpose — the page's ORIGINAL banner logic shows
     // the green confirmation via formErrorCode === EMAIL_NOT_VERIFIED.
     const email =
-      getCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL) || form.email;
+      getCookie(COOKIE_NAMES.PENDING_VERIFICATION_EMAIL) || normalizeEmail(form.email);
     triggerResend(email);
   }, [triggerResend, form.email]);
 
