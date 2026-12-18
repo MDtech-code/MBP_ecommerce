@@ -16,6 +16,7 @@ from apps.core.error_codes import ErrorCode
 from django.conf import settings
 from apps.accounts.models import User
 from .password_checks  import check_password_confirmation,check_password_strength
+from apps.core.field_messages import FieldMessage
 
 from apps.accounts.validators import (
     validate_email_format,
@@ -42,25 +43,25 @@ class RegisterSerializer(serializers.Serializer):
     
     full_name = serializers.CharField(
         max_length=255,
-        error_messages={"blank": _("Full name is required.")},
+        error_messages={"blank":FieldMessage.REQUIRED_FULL_NAME},
     )
     email = serializers.EmailField(
         error_messages={
-            "blank": _("Email address is required."),
-            "invalid": _("Enter a valid email address."),
+            "blank": FieldMessage.REQUIRED_EMAIL,
+            "invalid":FieldMessage.INVALID_EMAIL ,
         }
     )
     password = serializers.CharField(
     write_only=True,
     min_length=settings.PASSWORD_MIN_LENGTH,
     error_messages={
-        "blank": _("Password is required."),
-        "min_length": _("Password must be at least {min_length} characters."),
+        "blank": FieldMessage.REQUIRED_PASSWORD,
+        "min_length": FieldMessage.PASSWORD_MIN_LENGTH,
     },
     )
     confirm_password = serializers.CharField(
         write_only=True,
-        error_messages={"blank": _("Please confirm your password.")},
+        error_messages={"blank":FieldMessage.REQUIRED_CONFIRM_PASSWORD},
     )
 
     def validate_email(self, value: str) -> str:
@@ -102,13 +103,13 @@ class LoginSerializer(serializers.Serializer):
 
     email = serializers.EmailField(
         error_messages={
-            "blank": _("Email address is required."),
-            "invalid": _("Enter a valid email address."),
+            "blank": 	FieldMessage.REQUIRED_EMAIL,
+            "invalid":FieldMessage.INVALID_EMAIL,
         }
     )
     password = serializers.CharField(
         write_only=True,
-        error_messages={"blank": _("Password is required.")},
+        error_messages={"blank": FieldMessage.REQUIRED_PASSWORD},
     )
     remember_me = serializers.BooleanField(
         required=False,

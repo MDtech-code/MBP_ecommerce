@@ -10,7 +10,7 @@ import logging
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
-
+from apps.core.field_messages import FieldMessage
 from apps.accounts.auth_strategies.registry import auth_strategy_registry
 from apps.accounts.choices.social_provider import SocialProvider
 
@@ -33,10 +33,10 @@ class SocialAuthSerializer(serializers.Serializer):
     """
 
     provider = serializers.CharField(
-        error_messages={"blank": _("Provider is required.")}
+        error_messages={"blank": FieldMessage.REQUIRED_PROVIDER}
     )
     token = serializers.CharField(
-        error_messages={"blank": _("Token is required.")}
+        error_messages={"blank": FieldMessage.REQUIRED_TOKEN}
     )
     remember_me = serializers.BooleanField(required=False, default=False)
 

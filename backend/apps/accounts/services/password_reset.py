@@ -17,6 +17,7 @@ from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 from django.core.exceptions import ValidationError as DjangoValidationError
 from apps.accounts.validators import validate_strong_password
+from apps.accounts.models import TokenProblem
 
 logger = logging.getLogger(__name__)
 
@@ -41,11 +42,8 @@ def request_password_reset(*, email: str) -> None:
     log_context = {}
 
     # ── User lookup — silent no-op if not found or inactive ───────────────────
-    # get_active_user_by_email raises DoesNotExist by contract — the service
-    # translates that into the silent no-op the security design requires.
-    try:
-        user = get_user_by_email(email)
-    except User.DoesNotExist:
+    user = get_user_by_email(email, active_only=True)
+    if user is None:
         logger.debug(
             "Password reset requested for unregistered or inactive email "
             "(silent no-op)",

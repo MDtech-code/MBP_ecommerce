@@ -15,6 +15,7 @@ from apps.accounts.validators import clean_email
 from django.conf import settings
 from apps.core.error_codes import ErrorCode
 from .password_checks import check_password_confirmation
+from apps.core.field_messages import FieldMessage
 
 from apps.accounts.validators import (
     validate_passwords_match,
@@ -38,7 +39,7 @@ class PasswordResetRequestSerializer(serializers.Serializer):
     """
 
     email = serializers.EmailField(
-        error_messages={"blank": _("Email address is required.")}
+        error_messages={"blank": FieldMessage.REQUIRED_EMAIL}
     )
 
     def validate_email(self, value: str) -> str:
@@ -58,19 +59,19 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     """
 
     token = serializers.UUIDField(
-        error_messages={"invalid": _("Invalid reset token.")}
+        error_messages={"invalid": FieldMessage.INVALID_RESET_TOKEN}
     )
     password = serializers.CharField(
     write_only=True,
     min_length=settings.PASSWORD_MIN_LENGTH,
     error_messages={
-        "blank": _("Password is required."),
-        "min_length": _("Password must be at least {min_length} characters."),
+        "blank": FieldMessage.REQUIRED_PASSWORD,
+        "min_length": FieldMessage.PASSWORD_MIN_LENGTH,
     },
 )
     confirm_password = serializers.CharField(
         write_only=True,
-        error_messages={"blank": _("Please confirm your password.")},
+        error_messages={"blank": FieldMessage.REQUIRED_CONFIRM_PASSWORD},
     )
 
     def validate_password(self, value: str) -> str:

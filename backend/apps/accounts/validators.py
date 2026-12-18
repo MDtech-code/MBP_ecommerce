@@ -6,6 +6,7 @@ from django.contrib.auth.password_validation import validate_password as django_
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.utils.translation import gettext_lazy as _
+from apps.core.field_messages import FieldMessage
 
 
 from apps.core.error_codes import ErrorCode
@@ -40,7 +41,7 @@ def validate_email_format(email: str) -> str:
     pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
     if not re.match(pattern, email):
         raise ValidationError(
-            _("Enter a valid email address."),
+            FieldMessage.INVALID_EMAIL,
             code=ErrorCode.EMAIL_INVALID_FORMAT,
         )
     

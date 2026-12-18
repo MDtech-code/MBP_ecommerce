@@ -10,6 +10,7 @@ import logging
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from apps.accounts.validators import clean_email
+from apps.core.field_messages import FieldMessage
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +28,8 @@ class EmailVerificationSerializer(serializers.Serializer):
 
     token = serializers.UUIDField(
         error_messages={
-            "invalid": _("Invalid verification token."),
-            "blank": _("Verification token is required."),
+            "invalid": FieldMessage.INVALID_VERIFICATION_TOKEN,
+            "blank": FieldMessage.REQUIRED_VERIFICATION_TOKEN,
         }
     )
 
@@ -48,7 +49,7 @@ class ResendVerificationSerializer(serializers.Serializer):
     """
 
     email = serializers.EmailField(
-        error_messages={"blank": _("Email address is required.")}
+        error_messages={"blank": FieldMessage.REQUIRED_EMAIL}
     )
 
     def validate_email(self, value: str) -> str:
