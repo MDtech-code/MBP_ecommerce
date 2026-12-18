@@ -20,6 +20,7 @@ def get_verification_token_with_user(token_value: str) -> "EmailVerificationToke
 
 def create_verification_token(user) -> "EmailVerificationToken":
     """Create a fresh EmailVerificationToken for this user (expiry auto-set in save())."""
+    print("jani ya ra model ka save ka pass")
     return EmailVerificationToken.objects.create(user=user)
 
 
