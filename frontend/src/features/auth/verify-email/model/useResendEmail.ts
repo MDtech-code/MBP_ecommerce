@@ -2,7 +2,7 @@
 // Verify-email page's resend flow: email from the cookie passenger,
 // all mutation/cooldown machinery delegated to the shared core hook.
 import { useCallback, useState } from "react";
-import { normalizeError } from "@shared/api";
+import { normalizeError,extractErrors } from "@shared/api";
 import { getCookie, COOKIE_NAMES } from "@shared/lib";
 import { useEmailResend } from "../../model/useEmailResend";
 
@@ -27,11 +27,9 @@ export function useResendEmail() {
     triggerResend(email);
   }, [email, triggerResend]);
 
-  const resendNormalized = isResendError ? normalizeError(error) : null;
-  const resendErrorMsg =
-    resendNormalized?.errors?.non_fields?.message ??
-    resendNormalized?.message ??
-    null;
+  const normalized = isResendError ? normalizeError(error) : null;
+  const { formError: resendFormError } = extractErrors(normalized);
+  const resendErrorMsg = resendFormError ?? normalized?.message ?? null;
   const resendSuccessMsg = isResendSuccess
     ? "Verification email sent. Please check your inbox."
     : null;

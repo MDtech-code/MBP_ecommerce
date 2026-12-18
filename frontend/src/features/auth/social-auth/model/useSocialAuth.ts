@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@entities/user";
 import type { LoginPayload } from "@entities/user";
 import { useSocialLogin } from "../../api/useAuthMutations";
-import { normalizeError } from "@shared/api";
+import { normalizeError,extractErrors } from "@shared/api";
 import type { ExtractedResponse } from "@shared/api";
 import type { SocialProvider } from "@shared/api";
 
@@ -41,8 +41,7 @@ export function useSocialAuth(): UseSocialAuthResult {
   } = useSocialLogin();
 
   const normalized = isError ? normalizeError(error) : null;
-  const formError: string | null = normalized?.errors?.non_fields?.message ?? null;
-  const formErrorCode: string | null = normalized?.errors?.non_fields?.code ?? null;
+  const { formError, formErrorCode } = extractErrors(normalized);
 
     const handleSocialAuth = (
     provider: SocialProvider,

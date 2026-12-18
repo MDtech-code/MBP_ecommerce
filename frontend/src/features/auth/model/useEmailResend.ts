@@ -6,7 +6,7 @@
 import { useState, useCallback } from "react";
 import { useResendVerification } from "../api/useAuthMutations";
 import { useCountdown } from "@shared/lib";
-import { AxiosError } from "axios";
+import { normalizeError } from "@shared/api";
 
 const RESEND_COOLDOWN_MS = 60 * 1000;
 
@@ -47,15 +47,10 @@ export function useEmailResend(): UseEmailResendResult {
               new Date(Date.now() + RESEND_COOLDOWN_MS).toISOString(),
             );
           },
-          onError: (err: Error) => {
+         onError: (err: Error) => {
             // 429 → count down to the SERVER's unlock (meta.rateLimit.resetAt).
-            if (err instanceof AxiosError && err.response?.status === 429) {
-              const data = err.response.data as
-                | { meta?: { rateLimit?: { resetAt?: string } } }
-                | undefined;
-              const resetAt = data?.meta?.rateLimit?.resetAt;
-              if (typeof resetAt === "string") setResendUnlockAt(resetAt);
-            }
+            const { rateLimit } = normalizeError(err);
+            if (rateLimit?.resetAt) setResendUnlockAt(rateLimit.resetAt);
           },
         },
       );
