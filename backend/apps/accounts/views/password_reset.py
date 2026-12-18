@@ -16,7 +16,7 @@ from rest_framework.response import Response
 
 from apps.core.api.views import BaseAPIView
 from apps.core.throttles import CustomAnonRateThrottle
-
+from apps.common.utils import enumeration_safe
 from apps.accounts.throttles import PasswordResetEmailRateThrottle
 from apps.accounts.serializers import (
     PasswordResetRequestSerializer,
@@ -48,7 +48,7 @@ class PasswordResetRequestView(BaseAPIView):
     permission_classes = [AllowAny]
     # throttle_classes   = [CustomAnonRateThrottle, PasswordResetEmailRateThrottle]
     serializer_class = PasswordResetRequestSerializer
-
+    @enumeration_safe()
     def post(self, request: Request) -> Response:
         log_context = {"request_id": request.id}
 

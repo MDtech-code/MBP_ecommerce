@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import logging
-import time
+
 
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.signals import user_logged_in, user_logged_out
@@ -21,7 +21,7 @@ from apps.core.exceptions import DomainError
 from apps.core.permissions import IsNotAuthenticated
 from apps.core.throttles import CustomAnonRateThrottle
 
-from apps.common.utils import mask_email,normalize_response_time
+from apps.common.utils import mask_email,enumeration_safe
 from apps.accounts.utils import attach_refresh_cookie
 
 from apps.accounts.throttles import RegisterEmailRateThrottle
@@ -56,12 +56,10 @@ class RegisterView(BaseAPIView):
     permission_classes = [IsNotAuthenticated]
     # throttle_classes = [CustomAnonRateThrottle,RegisterEmailRateThrottle]
     serializer_class = RegisterSerializer
-
+    @enumeration_safe()
     def post(self, request: Request) -> Response:
 
         log_context = {"request_id": request.id}
-        start=time.monotonic()
-        print(request.data,type(request.data))
         serializer = self.get_serializer(data=request.data)
 
         invalid = self.validate_request_or_400(
@@ -79,7 +77,6 @@ class RegisterView(BaseAPIView):
         try:
             user = register_user(**serializer.validated_data)
         except DomainError as exc:
-            normalize_response_time(start)
             return self.app_error_response(exc=exc)
 
         logger.info(
