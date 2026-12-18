@@ -17,6 +17,10 @@ from apps.accounts.helpers import log_login_activity,assert_user_is_active
 logger = logging.getLogger(__name__)
 
 
+
+
+
+
 def login_user(
     *,
     email: str,
@@ -72,15 +76,22 @@ def login_user(
         DomainError: Token generation failed (400).
     """
 
+    def _record_attempt(*, was_successful: bool, user=None, failure_reason: str = "") -> None:
+        log_login_activity(
+            email=email,
+            was_successful=was_successful,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            user=user,
+            failure_reason=failure_reason,
+        )
+
     # ── Step 1: Authenticate credentials ───────────────────────────────────────
     user = authenticate(username=email, password=password)
 
     if user is None:
-        log_login_activity(
-            email=email,
+        _record_attempt(
             was_successful=False,
-            ip_address=ip_address,
-            user_agent=user_agent,
             failure_reason=ErrorCode.INVALID_CREDENTIALS,
         )
         logger.warning(
@@ -97,11 +108,8 @@ def login_user(
     try:
         assert_user_is_active(user)
     except DomainError:
-        log_login_activity(
-            email=email,
+        _record_attempt(
             was_successful=False,
-            ip_address=ip_address,
-            user_agent=user_agent,
             user=user,
             failure_reason=ErrorCode.ACCOUNT_INACTIVE,
         )
@@ -113,11 +121,8 @@ def login_user(
 
     # ── Step 3: Email verified check ───────────────────────────────────────────
     if not user.is_verified:
-        log_login_activity(
-            email=email,
+        _record_attempt(
             was_successful=False,
-            ip_address=ip_address,
-            user_agent=user_agent,
             user=user,
             failure_reason=ErrorCode.EMAIL_NOT_VERIFIED,
         )
@@ -132,13 +137,9 @@ def login_user(
         )
 
     # ── Step 4: Log successful login ───────────────────────────────────────────
-    log_login_activity(
-        email=email,
+    _record_attempt(
         was_successful=True,
-        ip_address=ip_address,
-        user_agent=user_agent,
         user=user,
-        failure_reason="",
     )
 
     # ── Step 5: Generate JWT tokens ────────────────────────────────────────────
