@@ -28,7 +28,22 @@ from apps.accounts.helpers import log_login_activity,assert_user_is_active
 logger = logging.getLogger(__name__)
 
 
-def login_or_register_social_user(social_data: SocialUserData) -> User:
+
+
+def _record_inactive_attempt(user, social_data, ip_address, user_agent) -> None:
+    log_login_activity(
+        email=social_data.email,
+        was_successful=False,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        user=user,
+        failure_reason=ErrorCode.ACCOUNT_INACTIVE,
+    )
+
+
+def login_or_register_social_user(social_data: SocialUserData ,*,
+    ip_address: str | None = None,
+    user_agent: str = "",) -> User:
     print(social_data)
     """
     Core business logic for all social authentication flows.
@@ -91,6 +106,8 @@ def login_or_register_social_user(social_data: SocialUserData) -> User:
         "provider":    social_data.provider,
         "provider_id": social_data.provider_id,
         "email":       social_data.email,
+        "ip_address": ip_address,
+        "user_agent":user_agent,
     }
 
     # ── Case 1: Returning social user ─────────────────────────────────────────
@@ -99,7 +116,11 @@ def login_or_register_social_user(social_data: SocialUserData) -> User:
     if social_account:
         user = social_account.user
 
-        assert_user_is_active(user)
+        try:
+            assert_user_is_active(user)
+        except DomainError:
+            _record_inactive_attempt(user, social_data, ip_address, user_agent)
+            raise
 
         logger.info(
             "Social login — returning user",
@@ -109,6 +130,7 @@ def login_or_register_social_user(social_data: SocialUserData) -> User:
 
     # ── Cases 2 & 3: Atomic find-or-create ───────────────────────────────────
     is_new_user = False
+    user = None
 
     try:
         with transaction.atomic():
@@ -142,7 +164,10 @@ def login_or_register_social_user(social_data: SocialUserData) -> User:
                     extra={**log_context, "user_id": user.id},
                 )
 
-    except DomainError:
+    except DomainError as exc:
+        # The transaction has rolled back by now, so this audit row persists.
+        if exc.code == ErrorCode.ACCOUNT_INACTIVE and user is not None:
+            _record_inactive_attempt(user, social_data, ip_address, user_agent)
         raise
 
     except Exception:

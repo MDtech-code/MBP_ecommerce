@@ -21,6 +21,8 @@ from apps.accounts.auth_strategies.registry import auth_strategy_registry
 from apps.accounts.services.social_auth import login_or_register_social_user
 from apps.accounts.utils.cookie_utils import set_refresh_cookie
 from apps.accounts.utils import apply_session_class,attach_refresh_cookie
+from apps.accounts.helpers import log_login_activity
+from apps.accounts.utils.ip_utils import get_client_ip, get_user_agent
 from apps.accounts.serializers import (
     SocialAuthSerializer,
     UserSerializer,
@@ -80,10 +82,22 @@ class SocialAuthView(BaseAPIView):
         token       = serializer.validated_data["token"]
         strategy    = auth_strategy_registry.get(provider)
         social_data = strategy.authenticate(token)
-        user        = login_or_register_social_user(social_data)
+        ip_address  = get_client_ip(request)
+        user_agent  = get_user_agent(request)
+        user        = login_or_register_social_user(social_data,ip_address=ip_address,user_agent=user_agent)
         remember_me = serializer.validated_data.get("remember_me", False)
         refresh = RefreshToken.for_user(user)
         apply_session_class(refresh, remember_me=remember_me)
+
+        # Success audit: same record the email login writes.
+        log_login_activity(
+            email=user.email,
+            was_successful=True,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            user=user,
+            failure_reason="",
+        )
 
         logger.info(
             "Social auth success",
