@@ -24,6 +24,8 @@ interface UseAuthFormCoreArgs<V extends object> {
   submit: (values: V, callbacks: { onSettled: () => void }) => void;
   // Extra gate, e.g. reset-password without a token.
   isBlocked?: boolean;
+  // Cleans values once before validate() and submit(), e.g. the email.
+  normalize?: (values: V) => V;
 }
 
 export function useAuthFormCore<V extends object>({
@@ -33,6 +35,7 @@ export function useAuthFormCore<V extends object>({
   mutation,
   submit,
   isBlocked = false,
+  normalize,
 }: UseAuthFormCoreArgs<V>) {
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [clientErrors, setClientErrors] = useState<ClientErrors>({});
@@ -94,7 +97,9 @@ export function useAuthFormCore<V extends object>({
         return;
       setSubmitAttempted(true);
 
-      const currentValues = valuesRef.current;
+      const currentValues = normalize
+        ? normalize(valuesRef.current)
+        : valuesRef.current;
       const result = validate(currentValues);
 
       if (hasErrors(result)) {
@@ -111,7 +116,7 @@ export function useAuthFormCore<V extends object>({
         },
       });
     },
-    [validate, submit, mutation.isPending, isRateLimited, isBlocked],
+    [validate, submit, normalize, mutation.isPending, isRateLimited, isBlocked],
   );
 
   return {

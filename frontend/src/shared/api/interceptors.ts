@@ -3,6 +3,7 @@
 // replays), and logs 429/5xx. Refresh token travels as an HttpOnly cookie.
 
 import { api, authClient } from "./client";
+import { REFRESH_TOKEN_PATH } from "./endpoints";
 import { setAuthToken, getAuthToken, getCookie, COOKIE_NAMES,isLoggedOut  } from "@shared/lib";
 import { ErrorCode } from "./error-codes";
 import { useAuthStore } from "@entities/user";
@@ -77,7 +78,7 @@ export const setupInterceptors = (): void => {
       if (
         status === 401 &&
         !originalRequest._retry &&
-        !originalRequest.url?.includes("/api/accounts/token/refresh/") &&
+        !originalRequest.url?.includes(REFRESH_TOKEN_PATH) &&
         errorCode !== ErrorCode.INVALID_CREDENTIALS
       ) {
         if (isRefreshing) {
@@ -101,11 +102,11 @@ export const setupInterceptors = (): void => {
 
         try {
           console.log(
-            "[Interceptor] 401 detected — calling /api/accounts/token/refresh/ for:",
+            `[Interceptor] 401 detected — calling ${REFRESH_TOKEN_PATH} for:`,
             originalRequest?.url,
           );
           const response = await authClient.post(
-            "/api/accounts/token/refresh/",
+            REFRESH_TOKEN_PATH,
             {},
             {
               withCredentials: true,

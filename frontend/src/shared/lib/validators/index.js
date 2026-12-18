@@ -3,6 +3,7 @@
 
 
 export { run, hasErrors } from "./validate";
+export { normalizeEmail, normalizeEmailField } from "./normalize";
 export { registerSchema, loginSchema,forgotPasswordSchema,resetPasswordSchema, phoneSchema } from "./schemas";
 
 

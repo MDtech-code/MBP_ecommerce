@@ -1,6 +1,7 @@
 // src/shared/api/services/accountService.js
 
 import { api, authClient } from "../client";
+import { REFRESH_TOKEN_PATH } from "../endpoints";
 import { extractResponse } from "../transformers";
 import { getCookie } from "@shared/lib";
 
@@ -351,9 +352,9 @@ export const accountService = {
    */
 
   bootstrap: async () => {
-    console.log("[accountService.bootstrap] Calling /api/accounts/token/refresh/ via authClient...");
+    console.log(`[accountService.bootstrap] Calling ${REFRESH_TOKEN_PATH} via authClient...`);
     const response = await authClient.post(
-      "/api/accounts/token/refresh/",
+      REFRESH_TOKEN_PATH,
       {},
       {
         withCredentials: true,

@@ -5,7 +5,7 @@ import { useState, useCallback } from "react";
 import type { ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRequestPasswordReset } from "../../api/useAuthMutations";
-import { run, forgotPasswordSchema } from "@shared/lib/validators";
+import { run, forgotPasswordSchema, normalizeEmailField } from "@shared/lib/validators";
 import { useAuthFormCore } from "../../model/useAuthFormCore";
 
 type ForgotValues = { email: string };
@@ -36,6 +36,7 @@ export function useForgotPasswordForm() {
     validate: validateForgot,
     validateField: validateForgotField,
     mutation: { isPending, isError, error },
+    normalize: normalizeEmailField,
     submit: ({ email: currentEmail }, { onSettled }) =>
       requestReset(
         { email: currentEmail },
