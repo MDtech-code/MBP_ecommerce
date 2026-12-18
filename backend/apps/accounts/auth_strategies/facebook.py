@@ -10,6 +10,7 @@ from apps.core.exceptions import DomainError
 from .base import BaseAuthStrategy, SocialUserData
 from .registry import auth_strategy_registry
 from apps.accounts.validators import clean_email
+from apps.accounts.choices.social_provider import SocialProvider
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ class FacebookAuthStrategy(BaseAuthStrategy):
         payload = self._get(
             FACEBOOK_DEBUG_TOKEN_URL,
             params={"input_token": token, "access_token": app_token},
-            provider="Facebook",
+            provider=SocialProvider.FACEBOOK.value,
             unreachable_message="Facebook authentication timed out. Please try again.",
             invalid_status_message="Invalid or expired Facebook token.",
         )
@@ -66,7 +67,7 @@ class FacebookAuthStrategy(BaseAuthStrategy):
         return self._get(
             FACEBOOK_USER_INFO_URL,
             params={"fields": FACEBOOK_USER_FIELDS, "access_token": token},
-            provider="Facebook",
+            provider=SocialProvider.FACEBOOK.value,
             unreachable_message="Unable to fetch your Facebook profile. Please try again.",
             invalid_status_message="Failed to retrieve Facebook profile.",
         )
@@ -89,7 +90,7 @@ class FacebookAuthStrategy(BaseAuthStrategy):
 
         return SocialUserData(
             provider_id  = str(profile["id"]),
-            provider     = "facebook",
+            provider     = SocialProvider.FACEBOOK.value,
             email        = email,
             full_name    = profile.get("name", "").strip() or email.split("@")[0],
             avatar_url   = avatar_url,
@@ -100,4 +101,4 @@ class FacebookAuthStrategy(BaseAuthStrategy):
         )
 
 
-auth_strategy_registry.register("facebook", FacebookAuthStrategy)
+auth_strategy_registry.register(SocialProvider.FACEBOOK.value, FacebookAuthStrategy)

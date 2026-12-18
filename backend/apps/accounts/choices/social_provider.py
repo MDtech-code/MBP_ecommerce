@@ -12,5 +12,4 @@ from django.utils.translation import gettext_lazy as _
 class SocialProvider(models.TextChoices):
     GOOGLE   = "google",   _("Google")
     FACEBOOK = "facebook", _("Facebook")
-    APPLE    = "apple",    _("Apple")
 

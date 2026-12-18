@@ -12,18 +12,14 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from apps.accounts.auth_strategies.registry import auth_strategy_registry
-
+from apps.accounts.choices.social_provider import SocialProvider
 
 logger = logging.getLogger(__name__)
 
 
 #! ─── Social Auth ───────────────────────────────────────────────────────────────
 
-# Read at import time — Django loads URLconf (→ views → serializers) only AFTER
-# apps.ready() has filled the registry, so this tuple is always complete.
-# The registry is the ONE authority on supported providers; the serializer
-# just borrows its list, so the two can never disagree.
-SUPPORTED_SOCIAL_PROVIDERS = tuple(auth_strategy_registry.supported_providers)
+SUPPORTED_SOCIAL_PROVIDERS = tuple(SocialProvider.values)
 
 
 class SocialAuthSerializer(serializers.Serializer):
