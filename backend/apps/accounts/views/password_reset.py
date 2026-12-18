@@ -54,16 +54,17 @@ class PasswordResetRequestView(BaseAPIView):
 
         serializer = self.serializer_class(data=request.data)
 
-        if not serializer.is_valid():
-            logger.warning(
-                "Password reset request failed — invalid data",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Invalid request."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
+        invalid = self.validate_request_or_400(
+            serializer,
+            request=request,
+            logger=logger,
+            log_message="Password reset request failed — invalid data",
+            message=_("Invalid request."),
+        )
+        if invalid is not None:
+            return invalid
+
+       
 
         request_password_reset(email=serializer.validated_data["email"])
 
@@ -100,16 +101,18 @@ class PasswordResetConfirmView(BaseAPIView):
 
         serializer = self.serializer_class(data=request.data)
 
-        if not serializer.is_valid():
-            logger.warning(
-                "Password reset confirm failed — validation error",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Password reset failed."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
+
+        invalid = self.validate_request_or_400(
+            serializer,
+            request=request,
+            logger=logger,
+            log_message="Password reset confirm failed — validation error",
+            message=_("Password reset failed."),
+        )
+        if invalid is not None:
+            return invalid
+
+       
 
         # Service raises DomainError for all invalid token states.
         # Global exception handler converts it to correct response.

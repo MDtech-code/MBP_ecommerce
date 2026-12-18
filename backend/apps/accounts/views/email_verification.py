@@ -55,6 +55,17 @@ class VerifyEmailView(BaseAPIView):
 
         serializer = self.serializer_class(data=request.data)
 
+
+        invalid = self.validate_request_or_400(
+            serializer,
+            request=request,
+            logger=logger,
+            log_message="Email verification failed — invalid token format",
+            message=_("Invalid token."),
+        )
+        if invalid is not None:
+            return invalid
+
         if not serializer.is_valid():
             logger.warning(
                 "Email verification failed — invalid token format",
@@ -117,16 +128,17 @@ class ResendVerificationView(BaseAPIView):
         print(request.data)
         serializer = self.serializer_class(data=request.data)
 
-        if not serializer.is_valid():
-            logger.warning(
-                "Resend verification failed — invalid request data",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Invalid request."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
+        invalid = self.validate_request_or_400(
+            serializer,
+            request=request,
+            logger=logger,
+            log_message="Resend verification failed — invalid request data",
+            message=_("Invalid request."),
+        )
+        if invalid is not None:
+            return invalid
+
+        
 
         resend_verification(email=serializer.validated_data["email"])
 

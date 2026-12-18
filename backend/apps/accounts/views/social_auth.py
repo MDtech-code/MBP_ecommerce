@@ -67,16 +67,19 @@ class SocialAuthView(BaseAPIView):
 
         serializer = self.serializer_class(data=request.data)
 
-        if not serializer.is_valid():
-            logger.warning(
-                "Social auth failed — invalid request data",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Invalid request."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
+
+
+        invalid = self.validate_request_or_400(
+            serializer,
+            request=request,
+            logger=logger,
+            log_message="Social auth failed — invalid request data",
+            message=_("Invalid request."),
+        )
+        if invalid is not None:
+            return invalid
+
+        
 
         provider    = serializer.validated_data["provider"]
         token       = serializer.validated_data["token"]

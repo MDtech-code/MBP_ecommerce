@@ -65,16 +65,17 @@ class RegisterView(BaseAPIView):
         print(request.data,type(request.data))
         serializer = self.get_serializer(data=request.data)
 
-        if not serializer.is_valid():
-            logger.warning(
-                "Registration validation failed",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Registration failed."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
+        invalid = self.validate_request_or_400(
+            serializer,
+            request=request,
+            logger=logger,
+            log_message="Registration validation failed",
+            message=_("Registration failed."),
+        )
+        if invalid is not None:
+            return invalid
+
+        
 
         try:
             user = register_user(**serializer.validated_data)
@@ -131,16 +132,18 @@ class LoginView(BaseAPIView):
 
         serializer = self.serializer_class(data=request.data)
 
-        if not serializer.is_valid():
-            logger.warning(
-                "Login validation failed",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Invalid email or password."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
+
+        invalid = self.validate_request_or_400(
+            serializer,
+            request=request,
+            logger=logger,
+            log_message="Login validation failed",
+            message=_("Invalid email or password."),
+        )
+        if invalid is not None:
+            return invalid
+
+        
 
         # Extract IP and user agent here — view owns request object.
         # Passed as plain strings to service — service stays transport-agnostic.
