@@ -22,18 +22,7 @@ logger = logging.getLogger(__name__)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class UserLoginActivity(models.Model):
-    """
-    Immutable append-only log of every login attempt.
-
-    Records both successful and failed attempts with IP and
-    user agent for fraud detection and security auditing.
-
-    Rows are never updated after creation — INSERT only.
-    No TimeStampedModel — updated_at contradicts immutability.
-
-    Celery periodic task purges records older than 90 days
-    to prevent unbounded table growth.
-    """
+    
 
     user = models.ForeignKey(
         User,
