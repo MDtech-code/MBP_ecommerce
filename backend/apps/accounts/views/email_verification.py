@@ -66,17 +66,7 @@ class VerifyEmailView(BaseAPIView):
         if invalid is not None:
             return invalid
 
-        if not serializer.is_valid():
-            logger.warning(
-                "Email verification failed — invalid token format",
-                extra={**log_context, "errors": serializer.errors},
-            )
-            return self.error_response(
-                message=_("Invalid token."),
-                errors=serializer.errors,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
+        
         token_value = serializer.validated_data["token"]
 
         # Service raises DomainError for all invalid token states.
