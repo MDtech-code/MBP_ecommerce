@@ -12,7 +12,7 @@ from apps.accounts.utils import apply_session_class
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 
-from apps.accounts.helpers.login_activity import log_login_activity
+from apps.accounts.helpers import log_login_activity,assert_user_is_active
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +94,9 @@ def login_user(
         )
 
     # ── Step 2: Account active check ───────────────────────────────────────────
-    if not user.is_active:
+    try:
+        assert_user_is_active(user)
+    except DomainError:
         log_login_activity(
             email=email,
             was_successful=False,
@@ -107,11 +109,7 @@ def login_user(
             "Login failed — account inactive",
             extra={"user_id": user.id, "email": email},
         )
-        raise DomainError(
-            "Your account has been deactivated. Please contact support.",
-            code=ErrorCode.ACCOUNT_INACTIVE,
-            status_code=400,
-        )
+        raise
 
     # ── Step 3: Email verified check ───────────────────────────────────────────
     if not user.is_verified:
