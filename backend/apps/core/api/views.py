@@ -92,6 +92,25 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
             status_code=status_code,
         )
 
+
+    def validate_request_or_400(self,serializer,*,request,logger,log_message: str,message) -> Response | None:
+        """
+        Return None when the serializer is valid. Otherwise log a warning
+        (request id and errors) and return the standard 400 response.
+        """
+        if serializer.is_valid():
+            return None
+
+        logger.warning(
+            log_message,
+            extra={"request_id": getattr(request, "id", None), "errors": serializer.errors},
+        )
+        return self.error_response(
+            message=message,
+            errors=serializer.errors,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
     def app_error_response(self, *, exc: BaseAppError) -> Response:
         
         return self.build_response(
