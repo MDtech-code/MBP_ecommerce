@@ -6,15 +6,16 @@ import {
   emailFormat,
   fullName,
   strongPassword,
+  notSimilarToEmail,
   matchesField,
   pakistaniPhone,
 } from "./rules";
-import type { Rule, FieldRules } from "./rules";
+import type {  FieldRules } from "./rules";
 
-export const registerSchema = (form: { password: string }): FieldRules => ({
+export const registerSchema = (form: {email:string; password: string }): FieldRules => ({
   full_name: [required, fullName],
   email: [required, emailFormat],
-  password: [required, strongPassword],
+  password: [required, strongPassword, notSimilarToEmail(form.email)],
   confirm_password: [required, matchesField(form.password)],
 });
 
