@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from apps.core.api.views import BaseAPIView
 from apps.core.throttles import CustomAnonRateThrottle
 from apps.core.utils.csrf_cookie import clear_csrf_cookie
+from apps.accounts.utils import clear_email_verification_cookies
 
 from apps.accounts.throttles import ResendEmailRateThrottle
 from apps.accounts.utils.cookie_utils import clear_email_cookie
@@ -82,8 +83,7 @@ class VerifyEmailView(BaseAPIView):
         response=self.success_response(
             message=_("Email already verified. You can log in."),
         )
-        clear_email_cookie(response)
-        clear_csrf_cookie(response)
+        clear_email_verification_cookies(response)
         return response
 
 

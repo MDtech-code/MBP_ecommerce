@@ -7,6 +7,8 @@ from .cookie_utils import (
     clear_refresh_cookie,
     EMAIL_COOKIE_NAME,
     set_email_cookie,
+    clear_auth_cookies,
+    clear_email_verification_cookies,
     set_session_refresh_cookie,
     clear_email_cookie
 )
@@ -32,7 +34,10 @@ __all__ = [
     "clear_refresh_cookie",
     "EMAIL_COOKIE_NAME",
     "set_email_cookie",
-    "clear_email_cookie"
+    "clear_email_cookie",
+    "clear_auth_cookies",
+    "clear_email_verification_cookies",
+    "set_session_refresh_cookie",
     
     # ip / activity
     "get_client_ip",
@@ -42,6 +47,6 @@ __all__ = [
     #session policy
     "apply_session_class",
     "is_remember_me",
-    "attach_refresh_cookie"
+    "attach_refresh_cookie",
 
 ]

@@ -2,6 +2,7 @@
 from __future__ import annotations
 from urllib.parse import quote 
 from .session_constants import REMEMBER_ME_LIFETIME
+from apps.core.utils.csrf_cookie import clear_csrf_cookie
 
 
 # ── Cookie configuration ───────────────────────────────────────────────────────
@@ -88,3 +89,18 @@ def set_session_refresh_cookie(response, refresh_token: str) -> None:
         str(refresh_token),
         **SESSION_REFRESH_COOKIE_SETTINGS,
     )
+
+
+
+
+
+def clear_auth_cookies(response) -> None:
+    """Clear the refresh-token cookie and the CSRF cookie (logout, failed rotation)."""
+    clear_refresh_cookie(response)
+    clear_csrf_cookie(response)
+
+
+def clear_email_verification_cookies(response) -> None:
+    """Clear the pending-verification email cookie and the CSRF cookie."""
+    clear_email_cookie(response)
+    clear_csrf_cookie(response)

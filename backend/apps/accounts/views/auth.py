@@ -25,12 +25,12 @@ from apps.common.utils import mask_email,normalize_response_time
 from apps.accounts.utils import attach_refresh_cookie
 
 from apps.accounts.throttles import RegisterEmailRateThrottle
-from apps.accounts.utils.cookie_utils import (
+from apps.accounts.utils import (
     REFRESH_COOKIE_NAME,
-    set_refresh_cookie,
     clear_refresh_cookie,
     set_email_cookie,
-    set_session_refresh_cookie,
+    clear_auth_cookies,
+    
 )
 from apps.accounts.utils.ip_utils import get_client_ip, get_user_agent
 from apps.accounts.serializers import (
@@ -231,8 +231,7 @@ class LogoutView(BaseAPIView):
         response = self.success_response(
             message=_("Logged out successfully."),
         )
-        clear_refresh_cookie(response)
-        clear_csrf_cookie(response)
+        clear_auth_cookies(response)
         return response
 
 
