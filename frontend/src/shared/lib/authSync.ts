@@ -1,7 +1,7 @@
 // authSync.ts — syncs auth across browser tabs via the `storage` event:
 // logout in one tab logs out everywhere; login propagates the same way.
 
-import { clearAuth, AUTH_EVENT_KEY, type AuthEvent } from "./authToken";
+import { clearAuth, AUTH_EVENT_KEY,  markLoggedOut, clearLoggedOut,type AuthEvent } from "./authToken";
 
 // Type guard: JSON.parse gives `unknown`; this check narrows it to AuthEvent.
 const isAuthEvent = (value: unknown): value is AuthEvent => {
@@ -21,13 +21,13 @@ export const initAuthSync = (): (() => void) => {
       if (!isAuthEvent(parsed)) return;
 
       if (parsed.type === "LOGOUT") {
-        sessionStorage.setItem("logged_out", "true");
+        markLoggedOut();
         clearAuth();
         window.location.href = "/login";
       }
 
       if (parsed.type === "LOGIN") {
-        sessionStorage.removeItem("logged_out");
+        clearLoggedOut();
         window.location.href = "/";
       }
     } catch {

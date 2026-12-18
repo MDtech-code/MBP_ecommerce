@@ -3,7 +3,7 @@
 // replays), and logs 429/5xx. Refresh token travels as an HttpOnly cookie.
 
 import { api, authClient } from "./client";
-import { setAuthToken, getAuthToken, getCookie, COOKIE_NAMES } from "@shared/lib";
+import { setAuthToken, getAuthToken, getCookie, COOKIE_NAMES,isLoggedOut  } from "@shared/lib";
 import { ErrorCode } from "./error-codes";
 import { useAuthStore } from "@entities/user";
 import type { AxiosError } from "axios";
@@ -68,7 +68,7 @@ export const setupInterceptors = (): void => {
           originalRequest?.url,
         );
       }
-      if (sessionStorage.getItem("logged_out") === "true") {
+      if (isLoggedOut() ) {
         console.log("[Interceptor] Skipping 401 refresh — session is marked logged_out");
         return Promise.reject(error);
       }

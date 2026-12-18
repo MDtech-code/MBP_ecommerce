@@ -3,7 +3,7 @@
 
 import { useEffect } from "react";
 import { accountService } from "@shared/api";
-import { setAuthToken, clearAuth, hasSessionMarker, markSessionExists } from "@shared/lib";
+import { setAuthToken, clearAuth, hasSessionMarker, markSessionExists,isLoggedOut } from "@shared/lib";
 import { useAuthStore } from "@entities/user";
 import type { ExtractedResponse } from "@shared/api";
 import type { AuthUser } from "@entities/user";
@@ -28,7 +28,7 @@ export function useBootstrapAuth(): void {
       return;
     }
 
-    if (sessionStorage.getItem("logged_out") === "true") {
+    if (isLoggedOut()) {
       setBootstrapping(false);
       return;
     }

@@ -12,6 +12,9 @@ export {
   markSessionExists,
   clearSessionMarker,
   hasSessionMarker,
+  markLoggedOut,
+  clearLoggedOut,
+  isLoggedOut,
 } from "./authToken";
 
 export {
