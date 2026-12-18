@@ -8,10 +8,12 @@ import type { LoginPayload } from "@entities/user";
 import { useSocialLogin } from "../../api/useAuthMutations";
 import { normalizeError } from "@shared/api";
 import type { ExtractedResponse } from "@shared/api";
+import type { SocialProvider } from "@shared/api";
 
-// Provider slugs — must match the backend SocialAuthSerializer's list
-// (which borrows it from auth_strategy_registry).
-export type SocialProvider = "google" | "facebook";
+
+export type { SocialProvider };
+
+
 
 // The uniform contract every provider hook fulfills: "open the popup".
 export interface SocialProviderHandle {

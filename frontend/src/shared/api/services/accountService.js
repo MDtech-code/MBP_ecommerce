@@ -25,7 +25,7 @@ export const accountService = {
    * Handles ALL social providers through one endpoint.
    * Backend strategy pattern resolves the correct provider.
    *
-   * @param {{ provider: "google" | "facebook", token: string, remember_me?: boolean }} payload
+   * @param {{ provider: import("../social-providers").SocialProvider, token: string, remember_me?: boolean }} payload
    * @returns {{ access: string }} JWT access token
    *
    * Refresh token arrives as HttpOnly cookie automatically.

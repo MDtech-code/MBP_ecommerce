@@ -7,10 +7,8 @@ import { FaFacebookF } from "react-icons/fa";
 import type { IconType } from "react-icons";
 import { Toast } from "@shared/ui";
 import { useSocialAuth } from "../model/useSocialAuth";
-import type {
-  SocialProvider,
-  SocialProviderHandle,
-} from "../model/useSocialAuth";
+import type { SocialProviderHandle } from "../model/useSocialAuth";
+import { SocialProvider } from "@shared/api/social-providers";
 import { useGoogleAuth } from "../model/providers/useGoogleAuth";
 import { useFacebookAuth } from "../model/providers/useFacebookAuth";
 
@@ -35,9 +33,9 @@ export default function SocialLogin({ rememberMe }: { rememberMe: boolean }) {
   const facebook = useFacebookAuth({ onToken });
 
   const providerButtons: ProviderButtonConfig[] = [
-    { id: "google", label: "Google", Icon: FcGoogle, handle: google },
+    { id: SocialProvider.GOOGLE, label: "Google", Icon: FcGoogle, handle: google },
     {
-      id: "facebook",
+      id: SocialProvider.FACEBOOK,
       label: "Facebook",
       Icon: FaFacebookF,
       handle: facebook,

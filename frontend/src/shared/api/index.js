@@ -1,6 +1,7 @@
 export * from "./services";
 export { client } from "./graphqlClient";
 export { setupInterceptors } from "./interceptors";
+export {SocialProvider} from "./social-providers"
 export {
   normalizeError,
   extractErrors,

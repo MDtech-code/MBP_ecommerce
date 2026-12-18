@@ -3,6 +3,7 @@
 // The shell only knows `launch()` — script tags and FB globals never leak.
 import { useEffect } from "react";
 import type { SocialProviderHandle } from "../useSocialAuth";
+import { SocialProvider } from "@shared/api";
 
 // The FB SDK injects its own globals — teach TypeScript their shapes.
 // Structural typing only: exactly the surface we call, nothing more.
@@ -29,7 +30,7 @@ interface FacebookLoginResponse {
 }
 
 interface UseFacebookAuthArgs {
-  onToken: (provider: "facebook", token: string) => void;
+  onToken: (provider: typeof SocialProvider.FACEBOOK, token: string) => void;
 }
 
 export function useFacebookAuth({ onToken }: UseFacebookAuthArgs): SocialProviderHandle {
@@ -58,7 +59,7 @@ export function useFacebookAuth({ onToken }: UseFacebookAuthArgs): SocialProvide
     window.FB?.login(
       (response) => {
         if (response.authResponse) {
-          onToken("facebook", response.authResponse.accessToken);
+          onToken(SocialProvider.FACEBOOK, response.authResponse.accessToken);
         } else {
           console.warn("Facebook login cancelled or failed");
         }
