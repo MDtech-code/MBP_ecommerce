@@ -20,14 +20,13 @@ from apps.core.api.views import BaseAPIView
 from apps.core.exceptions import DomainError
 from apps.core.permissions import IsNotAuthenticated
 from apps.core.throttles import CustomAnonRateThrottle
-from apps.core.utils.csrf_cookie import clear_csrf_cookie
+
 from apps.common.utils import mask_email,normalize_response_time
 from apps.accounts.utils import attach_refresh_cookie
 
 from apps.accounts.throttles import RegisterEmailRateThrottle
 from apps.accounts.utils import (
     REFRESH_COOKIE_NAME,
-    clear_refresh_cookie,
     set_email_cookie,
     clear_auth_cookies,
     
@@ -279,12 +278,7 @@ class TokenRefreshView(BaseAPIView):
         if result["rotation_enabled"] and result["new_refresh"]:
             attach_refresh_cookie(response, result["new_refresh"], remember_me=result["remember_me"])
         elif result["rotation_enabled"] and not result["new_refresh"]:
-            # Rotation was attempted but failed (user deleted etc.)
-            # Cookie already cleared by service raising DomainError.
-            # This branch is unreachable in normal flow but guards
-            # against future logic changes.
-            clear_refresh_cookie(response)
-            clear_csrf_cookie(response)
+            clear_auth_cookies(response)
 
         logger.info(
             "Token refreshed successfully",
