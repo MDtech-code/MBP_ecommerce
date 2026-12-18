@@ -10,7 +10,7 @@ from apps.accounts.selectors.token_selectors import (
     create_password_reset_token,
     get_password_reset_token_with_user,
 )
-from apps.accounts.selectors.user_selectors import get_active_user_by_email
+from apps.accounts.selectors.user_selectors import get_user_by_email
 from apps.accounts.tasks import send_password_reset_email_task
 from apps.accounts.utils.token_utils import blacklist_all_user_tokens
 from apps.core.error_codes import ErrorCode
@@ -44,7 +44,7 @@ def request_password_reset(*, email: str) -> None:
     # get_active_user_by_email raises DoesNotExist by contract — the service
     # translates that into the silent no-op the security design requires.
     try:
-        user = get_active_user_by_email(email)
+        user = get_user_by_email(email)
     except User.DoesNotExist:
         logger.debug(
             "Password reset requested for unregistered or inactive email "

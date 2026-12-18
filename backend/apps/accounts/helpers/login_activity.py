@@ -29,7 +29,9 @@ def log_login_activity(
         was_successful: True if login succeeded.
         ip_address:     Client IP extracted from request before service call.
         user_agent:     User agent string extracted from request.
-        user:           User instance if login succeeded. None otherwise.
+        user:           The account the attempt belongs to, when the password
+                        was correct (successful login or blocked by an account
+                        check). None for wrong-password attempts.
         failure_reason: Short failure code if login failed.
     """
     from apps.accounts.models import UserLoginActivity

@@ -6,14 +6,13 @@ from apps.accounts.models import User,UserProfile,EmailVerificationToken
 
 
 
-def get_user_by_email(email: str) -> User | None:
-    """Return User with this email or None. Used for existence checks."""
-    return User.objects.filter(email=clean_email(email)).first()
 
-def get_active_user_by_email(email:str)->User | None:
-    """Return Active User with this email or None. Used for existence checks."""
-    return  User.objects.get(email=email, is_active=True)
-
+def get_user_by_email(email: str, *, active_only: bool = False) -> User | None:
+    """Return the User with this email, or None. Pass active_only=True to ignore inactive accounts."""
+    qs = User.objects.filter(email=clean_email(email))
+    if active_only:
+        qs = qs.filter(is_active=True)
+    return qs.first()
 
 
 
