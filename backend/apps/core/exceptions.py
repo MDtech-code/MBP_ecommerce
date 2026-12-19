@@ -43,10 +43,10 @@ class BaseAppError(Exception):
 
 class DomainError(BaseAppError):
     
-
     category = "domain"
     default_code = "domain_error"
     default_notify = False
+    status_code= 400
 
     ALLOWED_STATUS_CODES = {400, 401, 403, 404, 409, 422}
 
@@ -54,29 +54,30 @@ class DomainError(BaseAppError):
         self,
         message: str,
         *,
-        code: str = "domain_error",
-        status_code: int = 400,
+        code: str | None = None,
+        status_code: int| None = None,
         client_extra: dict[str, Any] | None = None,
         internal: dict[str, Any] | None = None,
+        notify: bool | None = None,
     ) -> None:
-
-        if status_code not in self.ALLOWED_STATUS_CODES:
+        status = self.status_code if status_code is None else status_code
+        if status not in self.ALLOWED_STATUS_CODES:
             raise ValueError(
                 f"DomainError status_code must be one of "
-                f"{sorted(self.ALLOWED_STATUS_CODES)}, got {status_code}. "
+                f"{sorted(self.ALLOWED_STATUS_CODES)}, got {status}."
             )
-        super().__init__(message, code=code, client_extra=client_extra, internal=internal)
-        self.status_code = status_code
+        super().__init__(message, code=code, client_extra=client_extra, internal=internal,notify=notify)
+        self.status_code = status
 
 
 class AuthenticationRequiredError(DomainError):
-
-    """ Raised when a user tries to perform an action without being logged in """
-
     default_code = "authentication_error"
+    status_code = 401
 
-    def __init__(self,message: str = "Authentication required.",**kwargs) -> None:
-        super().__init__(message,code=self.default_code,status_code=401,**kwargs)
+    def __init__(self, message="Authentication required.", *, code=None,
+                 client_extra=None, internal=None, notify=None):
+        super().__init__(message, code=code, client_extra=client_extra,
+                         internal=internal, notify=notify)
 
 
 class PermissionDeniedError(DomainError):
@@ -84,6 +85,7 @@ class PermissionDeniedError(DomainError):
     """ Raised when the user is authenticated but lacks permission """
 
     default_code = "permission_error"
+    
 
     def __init__(self,message: str = "You do not have permission to perform this action.",**kwargs,) -> None:
         super().__init__(message,code=self.default_code,status_code=403,**kwargs,)
