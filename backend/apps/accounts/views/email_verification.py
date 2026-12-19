@@ -76,13 +76,11 @@ class VerifyEmailView(BaseAPIView):
         just_verified = verify_email(token_value=token_value)
 
         if just_verified:
-            return self.success_response(
-                message=_("Email verified successfully. You can now log in."),
-            )
+            message = _("Email verified successfully. You can now log in.")
+        else:
+            message = _("Email already verified. You can log in.")
 
-        response=self.success_response(
-            message=_("Email already verified. You can log in."),
-        )
+        response = self.success_response(message=message)
         clear_email_verification_cookies(response)
         return response
 

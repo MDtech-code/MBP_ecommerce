@@ -19,11 +19,10 @@ from apps.accounts.selectors.social_account_selectors import (
     create_social_account,
     get_social_account,
 )
-from apps.accounts.selectors.user_selectors import create_user_profile, get_user_by_email
-from apps.cart.selectors.cart import create_cart_for_user
+from apps.accounts.selectors.user_selectors import get_user_by_email
 
 from apps.accounts.auth_strategies.base import SocialUserData
-from apps.accounts.services.avatar_sync import sync_provider_avatar
+from apps.accounts.services._account_creation import create_account_relations
 from apps.accounts.helpers import log_login_activity,assert_user_is_active
 logger = logging.getLogger(__name__)
 
@@ -155,8 +154,7 @@ def login_or_register_social_user(social_data: SocialUserData ,*,
                     password   = None,
                     is_verified = social_data.is_verified,
                 )
-                create_user_profile(user)
-                create_cart_for_user(user)
+                create_account_relations(user)
                 create_social_account(user, social_data)
                 is_new_user = True
                 logger.info(
@@ -183,10 +181,6 @@ def login_or_register_social_user(social_data: SocialUserData ,*,
     # runs for Case 3; Case 2 (linking to an existing account) never
     # touches an existing user's UserProfile.avatar.
     if is_new_user and social_data.avatar_url:
-        # sync_provider_avatar(
-        #     user_profile=user.profile,
-        #     avatar_url=social_data.avatar_url,
-        # )
         _sync_provider_avatar(
             user_profile=user.profile,
             avatar_url=social_data.avatar_url
