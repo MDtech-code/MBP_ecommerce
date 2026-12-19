@@ -7,6 +7,13 @@ def rotate_unused_tokens(model, user) -> int:
     """Token rotation: mark all unused tokens of this user as used. Returns count."""
     return model.objects.filter(user=user, is_used=False).update(is_used=True)
 
+
+def _create_token(model, user, *, rotate_existing: bool):
+    if rotate_existing:
+        rotate_unused_tokens(model, user)
+
+    return model.objects.create(user=user)
+
 def get_verification_token_with_user(token_value: str) -> "EmailVerificationToken | None":
     """
     Return this token row with its user preloaded, or None if not found.
@@ -22,23 +29,26 @@ def get_verification_token_with_user(token_value: str) -> "EmailVerificationToke
     )
 
 
-def create_verification_token(user) -> "EmailVerificationToken":
-    """Create a fresh EmailVerificationToken for this user (expiry auto-set in save())."""
-    return EmailVerificationToken.objects.create(user=user)
+def create_verification_token(user,*,rotate_existing: bool = False) -> "EmailVerificationToken":
+    return _create_token(
+        EmailVerificationToken,
+        user,
+        rotate_existing=rotate_existing,
+    )
 
 
-def expire_unused_tokens(user) -> int:
-    """Token rotation: mark all unused tokens of this user as used. Returns count."""
-    return rotate_unused_tokens(EmailVerificationToken, user)
+
 
 
 
 
 
 def create_password_reset_token(user) -> "PasswordResetToken":
-    """Token rotation: expire this user's unused reset tokens, then create a fresh one."""
-    rotate_unused_tokens(PasswordResetToken, user)
-    return PasswordResetToken.objects.create(user=user)
+    return _create_token(
+        PasswordResetToken,
+        user,
+        rotate_existing=True,
+    )
 
 
 def get_password_reset_token_with_user(token_value: str) -> "PasswordResetToken | None":

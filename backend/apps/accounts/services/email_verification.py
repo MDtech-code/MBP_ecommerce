@@ -9,7 +9,7 @@ from apps.accounts.tasks import send_welcome_email_task
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 from apps.accounts.selectors.user_selectors import get_user_by_email
-from apps.accounts.selectors.token_selectors import create_verification_token,expire_unused_tokens,get_verification_token_with_user
+from apps.accounts.selectors.token_selectors import create_verification_token,get_verification_token_with_user
 
 logger = logging.getLogger(__name__)
 
@@ -209,8 +209,7 @@ def resend_verification(*, email: str) -> None:
 
     # ── Create token + dispatch ────────────────────────────────────────────────
     try:
-        expire_unused_tokens(user)
-        token_obj = create_verification_token(user)
+        token_obj = create_verification_token(user,rotate_existing=True)
         send_verification_email_task.delay(user.id, str(token_obj.token))
         logger.info(
             "Verification email resent successfully",
