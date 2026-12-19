@@ -16,9 +16,9 @@ import logging
 from django.db import IntegrityError, transaction
 from apps.accounts.models import  User
 from apps.accounts.tasks import send_verification_email_task
-from apps.accounts.selectors.user_selectors import email_exists,create_user_profile
+from apps.accounts.selectors.user_selectors import email_exists
 from apps.accounts.selectors.token_selectors import create_verification_token
-from apps.cart.selectors.cart import create_cart_for_user
+from apps.accounts.services._account_creation import create_account_relations
 from apps.accounts.validators import clean_email
 from apps.core.exceptions import DomainError,ConflictError
 from apps.common.utils.email_utils import mask_email
@@ -70,21 +70,18 @@ def register_user(
 
             
 
-            #! Step 2: Create UserProfile
-            create_user_profile(user)
+            #! Step 2: Create UserProfile and Cart
+            create_account_relations(user)
             logger.info(
              "UserProfile created for new user",
              extra={"user_id": user.id, "email": mask_email(user.email)},
          )
-
-            #! Step 3: Create Cart
-            create_cart_for_user(user)
             logger.info(
                 "Cart created",
                 extra={**log_context, "user_id": user.id},
             )
 
-            #! Step 4: Create EmailVerificationToken
+            #! Step 3: Create EmailVerificationToken
             token_obj =create_verification_token(user)
             logger.info(
                 "Verification token created",

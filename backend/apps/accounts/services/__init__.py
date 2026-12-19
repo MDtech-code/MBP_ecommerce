@@ -22,7 +22,7 @@ from .profile import (
     update_user_avatar,
     get_user_addresses,
     create_user_address,
-    get_user_addresses,
+    get_user_address,
     update_user_address,
     delete_user_address,
     set_default_address,
