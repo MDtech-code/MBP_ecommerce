@@ -1,6 +1,7 @@
 # apps/accounts/services/social_auth.py
 from __future__ import annotations
 
+from typing import Any
 import logging
 
 from django.db import transaction
@@ -20,7 +21,7 @@ from apps.accounts.selectors.social_account_selectors import (
     get_social_account,
 )
 from apps.accounts.selectors.user_selectors import get_user_by_email
-
+from ._auth_session import issue_auth_session
 from apps.accounts.auth_strategies.base import SocialUserData
 from apps.accounts.services._account_creation import create_account_relations
 from apps.accounts.helpers import log_login_activity,assert_user_is_active
@@ -109,6 +110,9 @@ def login_or_register_social_user(social_data: SocialUserData ,*,
         "user_agent":user_agent,
     }
 
+
+    
+
     # ── Case 1: Returning social user ─────────────────────────────────────────
     social_account = get_social_account(social_data.provider, social_data.provider_id)
 
@@ -187,6 +191,19 @@ def login_or_register_social_user(social_data: SocialUserData ,*,
         )
 
     return user
+
+
+def create_social_auth_session(social_data: SocialUserData,*,ip_address: str | None = None,user_agent: str = "",remember_me: bool = False) -> dict[str, Any]:
+        user = login_or_register_social_user(
+            social_data,
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+
+        return issue_auth_session(
+            user=user,
+            remember_me=remember_me,
+        )
 
 
 

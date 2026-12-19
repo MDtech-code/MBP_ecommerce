@@ -12,15 +12,15 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.throttling import AnonRateThrottle
-from rest_framework_simplejwt.tokens import RefreshToken
+
 
 from apps.core.api.views import BaseAPIView
 from apps.core.permissions import IsNotAuthenticated
 
 from apps.accounts.auth_strategies.registry import auth_strategy_registry
-from apps.accounts.services.social_auth import login_or_register_social_user
+from apps.accounts.services.social_auth import create_social_auth_session
 from apps.accounts.utils.cookie_utils import set_refresh_cookie
-from apps.accounts.utils import apply_session_class,attach_refresh_cookie
+from apps.accounts.utils import attach_refresh_cookie
 from apps.accounts.helpers import log_login_activity
 from apps.accounts.utils.ip_utils import get_client_ip, get_user_agent
 from apps.accounts.serializers import (
@@ -87,11 +87,10 @@ class SocialAuthView(BaseAPIView):
         social_data = strategy.authenticate(token)
         ip_address  = get_client_ip(request)
         user_agent  = get_user_agent(request)
-        user        = login_or_register_social_user(social_data,ip_address=ip_address,user_agent=user_agent)
+        session = create_social_auth_session(social_data,ip_address=ip_address,user_agent=user_agent,remember_me=remember_me)
         remember_me = serializer.validated_data.get("remember_me", False)
-        refresh = RefreshToken.for_user(user)
-        apply_session_class(refresh, remember_me=remember_me)
-
+        
+        user = session["user"]
         # Success audit: same record the email login writes.
         log_login_activity(
             email=user.email,
@@ -113,12 +112,12 @@ class SocialAuthView(BaseAPIView):
 
         # ── Build response — mirrors email/password login exactly ──────────────
         response = self.success_response(
-            data={"access": str(refresh.access_token),"user": UserSerializer(user).data,},
+            data={"access": session["access"],"user": UserSerializer(user).data,},
             
             message=_("Authentication successful."),
         )
 
         # Refresh token in HttpOnly cookie — never in response body
-        attach_refresh_cookie(response, refresh, remember_me=remember_me)
+        attach_refresh_cookie(response, session['refresh'], remember_me=remember_me)
 
         return response
