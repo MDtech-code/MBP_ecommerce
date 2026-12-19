@@ -1,8 +1,4 @@
 # apps/accounts/views/auth.py
-#
-# Reviewed auth views: Register · Login · Logout · Token Refresh.
-# Moved verbatim from the old apps/accounts/views.py — dead code, comments
-# and print statements are intentionally left untouched.
 from __future__ import annotations
 
 import logging
@@ -11,7 +7,7 @@ import logging
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.signals import user_logged_in, user_logged_out
 
-from rest_framework import status
+
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response

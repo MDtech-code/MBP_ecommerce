@@ -76,7 +76,7 @@ class AuthenticationRequiredError(DomainError):
     default_code = "authentication_error"
 
     def __init__(self,message: str = "Authentication required.",**kwargs) -> None:
-        super().__init__(message,code="authentication_error",status_code=401,**kwargs)
+        super().__init__(message,code=self.default_code,status_code=401,**kwargs)
 
 
 class PermissionDeniedError(DomainError):
@@ -86,7 +86,7 @@ class PermissionDeniedError(DomainError):
     default_code = "permission_error"
 
     def __init__(self,message: str = "You do not have permission to perform this action.",**kwargs,) -> None:
-        super().__init__(message,code="permission_error",status_code=403,**kwargs,)
+        super().__init__(message,code=self.default_code,status_code=403,**kwargs,)
 
 
 class NotFoundError(DomainError):
@@ -96,7 +96,7 @@ class NotFoundError(DomainError):
     default_code = "not_found"
 
     def __init__(self,message: str = "The requested resource was not found.",**kwargs) -> None:
-        super().__init__(message,code="not_found",status_code=404,**kwargs)
+        super().__init__(message,code=self.default_code,status_code=404,**kwargs)
 
 
 class ConflictError(DomainError):
@@ -106,7 +106,7 @@ class ConflictError(DomainError):
     default_code="conflict_error"
   
     def __init__(self,message:str="The request had a conflict",**kwargs) -> None:
-       super().__init__(message,code="conflict_error",status_code=409,**kwargs)
+       super().__init__(message,code=self.default_code,status_code=409,**kwargs)
 
 
 
@@ -117,7 +117,7 @@ class UnprocessableEntityError(DomainError):
     default_code="unprocessable_entity_error"
 
     def __init__(self,message:str="The request is unprocessable",**kwargs) -> None:
-        super().__init__(message,code="unprocessable_entity_error",status_code=422,**kwargs)
+        super().__init__(message,code=self.default_code,status_code=422,**kwargs)
 
 
 
@@ -151,23 +151,29 @@ class InfrastructureError(BaseAppError):
 
 
 class InternalServerError(InfrastructureError):
+
     default_code = "internal_server_error"
+
     def __init__(self, message: str = "Unexpected server error.", **kwargs) -> None:
-        super().__init__(message, code="internal_server_error", **kwargs)
+        super().__init__(message, code=self.default_code, **kwargs)
         self.status_code = 500
 
 
 class BadGatewayError(InfrastructureError):
+
     default_code = "bad_gateway_error"
+
     def __init__(self, message: str = "Upstream service returned invalid response.", **kwargs) -> None:
-        super().__init__(message, code="bad_gateway_error", **kwargs)
+        super().__init__(message, code=self.default_code, **kwargs)
         self.status_code = 502
 
 
 class GatewayTimeoutError(InfrastructureError):
+
     default_code = "gateway_timeout_error"
+
     def __init__(self, message: str = "Upstream service timed out.", **kwargs) -> None:
-        super().__init__(message, code="gateway_timeout", **kwargs)
+        super().__init__(message, code=self.default_code, **kwargs)
         self.status_code = 504
 
 
