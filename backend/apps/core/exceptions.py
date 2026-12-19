@@ -74,59 +74,63 @@ class AuthenticationRequiredError(DomainError):
     default_code = "authentication_error"
     status_code = 401
 
-    def __init__(self, message="Authentication required.", *, code=None,
-                 client_extra=None, internal=None, notify=None):
-        super().__init__(message, code=code, client_extra=client_extra,
-                         internal=internal, notify=notify)
+    def __init__(self, message:str = "Authentication required.",**kwargs,):
+        super().__init__(message, **kwargs)
+
 
 
 class PermissionDeniedError(DomainError):
-
     """ Raised when the user is authenticated but lacks permission """
 
     default_code = "permission_error"
-    
+    status_code = 403
 
-    def __init__(self,message: str = "You do not have permission to perform this action.",**kwargs,) -> None:
-        super().__init__(message,code=self.default_code,status_code=403,**kwargs,)
+    def __init__(self,message: str = "You do not have permission to perform this action.",**kwargs) -> None:
+        super().__init__(message, **kwargs)
 
 
 class NotFoundError(DomainError):
-
     """ Raised when a resource doesn’t exist """
 
     default_code = "not_found"
+    status_code = 404
 
     def __init__(self,message: str = "The requested resource was not found.",**kwargs) -> None:
-        super().__init__(message,code=self.default_code,status_code=404,**kwargs)
+        super().__init__(message, **kwargs)
 
 
 class ConflictError(DomainError):
+    """ Raised when a state mismatch """
 
-    """ Raised when there’s a state mismatch """
+    default_code = "conflict_error"
+    status_code = 409
 
-    default_code="conflict_error"
-  
-    def __init__(self,message:str="The request had a conflict",**kwargs) -> None:
-       super().__init__(message,code=self.default_code,status_code=409,**kwargs)
-
+    def __init__(
+        self,
+        message: str = "The request had a conflict",
+        **kwargs,
+    ) -> None:
+        super().__init__(message, **kwargs)
 
 
 class UnprocessableEntityError(DomainError):
+    """ Raised when the request is syntactically valid but semantically wrong """
 
-    """ Raised when the request is syntactically valid but semantically wrong. """
+    default_code = "unprocessable_entity_error"
+    status_code = 422
 
-    default_code="unprocessable_entity_error"
-
-    def __init__(self,message:str="The request is unprocessable",**kwargs) -> None:
-        super().__init__(message,code=self.default_code,status_code=422,**kwargs)
-
+    def __init__(
+        self,
+        message: str = "The request is unprocessable",
+        **kwargs,
+    ) -> None:
+        super().__init__(message, **kwargs)
 
 
 
 
 class InfrastructureError(BaseAppError):
-    
+
     status_code = 503
     category = "system"
     default_code = "infrastructure_error"
@@ -136,12 +140,14 @@ class InfrastructureError(BaseAppError):
         self,
         message: str,
         *,
-        code: str = "infrastructure_error",
-        notify: bool = True,
+        code: str | None = None,
+        status_code: int | None = None,
         client_extra: dict[str, Any] | None = None,
         internal: dict[str, Any] | None = None,
+        notify: bool | None = None,
     ) -> None:
-       
+        status = self.status_code if status_code is None else status_code
+
         super().__init__(
             message,
             code=code,
@@ -149,35 +155,47 @@ class InfrastructureError(BaseAppError):
             internal=internal,
             notify=notify,
         )
+        self.status_code = status
 
 
 
 class InternalServerError(InfrastructureError):
 
     default_code = "internal_server_error"
+    status_code = 500
 
-    def __init__(self, message: str = "Unexpected server error.", **kwargs) -> None:
-        super().__init__(message, code=self.default_code, **kwargs)
-        self.status_code = 500
+    def __init__(
+        self,
+        message: str = "Unexpected server error.",
+        **kwargs,
+    ) -> None:
+        super().__init__(message, **kwargs)
 
 
 class BadGatewayError(InfrastructureError):
 
     default_code = "bad_gateway_error"
+    status_code = 502
 
-    def __init__(self, message: str = "Upstream service returned invalid response.", **kwargs) -> None:
-        super().__init__(message, code=self.default_code, **kwargs)
-        self.status_code = 502
+    def __init__(
+        self,
+        message: str = "Upstream service returned invalid response.",
+        **kwargs,
+    ) -> None:
+        super().__init__(message, **kwargs)
 
 
 class GatewayTimeoutError(InfrastructureError):
 
     default_code = "gateway_timeout_error"
+    status_code = 504
 
-    def __init__(self, message: str = "Upstream service timed out.", **kwargs) -> None:
-        super().__init__(message, code=self.default_code, **kwargs)
-        self.status_code = 504
-
+    def __init__(
+        self,
+        message: str = "Upstream service timed out.",
+        **kwargs,
+    ) -> None:
+        super().__init__(message, **kwargs)
 
 
 
