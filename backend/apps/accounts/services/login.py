@@ -8,7 +8,7 @@ from django.contrib.auth import authenticate
 from datetime import timedelta
 
 
-from _auth_session import issue_auth_session
+from ._auth_session import issue_auth_session
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 

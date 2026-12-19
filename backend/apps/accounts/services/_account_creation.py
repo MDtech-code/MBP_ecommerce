@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import TYPE_CHECKING
 from apps.accounts.selectors.user_selectors import create_user_profile
 from apps.cart.selectors.cart import create_cart_for_user
