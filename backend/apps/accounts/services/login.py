@@ -7,8 +7,8 @@ from typing import Any
 from django.contrib.auth import authenticate
 from datetime import timedelta
 
-from rest_framework_simplejwt.tokens import RefreshToken
-from apps.accounts.utils import apply_session_class
+
+from _auth_session import issue_auth_session
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError
 
@@ -144,9 +144,7 @@ def login_user(
 
     # ── Step 5: Generate JWT tokens ────────────────────────────────────────────
     try:
-        refresh = RefreshToken.for_user(user)
-        print(f"jani {remember_me} true ha kiya ")
-        apply_session_class(refresh, remember_me=remember_me)
+        session = issue_auth_session(user=user,remember_me=remember_me)
     except Exception:
         logger.exception(
             "Failed to generate JWT token during login",
@@ -163,9 +161,4 @@ def login_user(
         extra={"user_id": user.id, "email": email},
     )
 
-    return {
-        "user": user,
-        "access": str(refresh.access_token),
-        "refresh": refresh,
-        "remember_me": remember_me,
-    }
+    return  session
