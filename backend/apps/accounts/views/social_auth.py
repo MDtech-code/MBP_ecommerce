@@ -87,8 +87,8 @@ class SocialAuthView(BaseAPIView):
         social_data = strategy.authenticate(token)
         ip_address  = get_client_ip(request)
         user_agent  = get_user_agent(request)
-        session = create_social_auth_session(social_data,ip_address=ip_address,user_agent=user_agent,remember_me=remember_me)
         remember_me = serializer.validated_data.get("remember_me", False)
+        session = create_social_auth_session(social_data,ip_address=ip_address,user_agent=user_agent,remember_me=remember_me)
         
         user = session["user"]
         # Success audit: same record the email login writes.
