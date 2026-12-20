@@ -8,7 +8,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 environ.Env.read_env(BASE_DIR / ".env")
 
 #! Required by Django (consumes externally)
-from .logging import LOGGING
+from .logging import LOGGING, LOGGING_CONFIG
 
 
 #! ─── Core ────────────────────────────────────────────
@@ -354,24 +354,36 @@ SUPPORT_EMAIL = "support@bikexpress.com"
 FRONTEND_URL = env('FRONTEND_URL', default='https://localhost:5173')
 
 
-#! ─── Sentry ───────────────────────────────────────────
+#! ─── Sentry ────────────────────────────────────────────
+import logging
+
 import sentry_sdk
-from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.celery import CeleryIntegration
+from sentry_sdk.integrations.django import DjangoIntegration
+from sentry_sdk.integrations.logging import LoggingIntegration
 from sentry_sdk.integrations.redis import RedisIntegration
 
-SENTRY_DSN = env('SENTRY_DSN', default='')
+from apps.core.logging import scrub_sentry_payload
+
+SENTRY_DSN = env("SENTRY_DSN", default="")
 
 if SENTRY_DSN:
-    print(SENTRY_DSN,env('SENTRY_ENVIRONMENT', default='local'))
     sentry_sdk.init(
         dsn=SENTRY_DSN,
-        environment=env('SENTRY_ENVIRONMENT', default='local'),
+        environment=env("SENTRY_ENVIRONMENT", default="local"),
         integrations=[
             DjangoIntegration(),
             CeleryIntegration(),
             RedisIntegration(),
+            LoggingIntegration(
+                level=logging.INFO,       
+                event_level=None,         
+                sentry_logs_level=None,
+            ),
         ],
+        before_send=scrub_sentry_payload,
+        before_breadcrumb=scrub_sentry_payload,
+        before_send_log=scrub_sentry_payload,
         traces_sample_rate=1.0,
         send_default_pii=False,
     )

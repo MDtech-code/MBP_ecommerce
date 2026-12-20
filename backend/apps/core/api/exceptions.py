@@ -88,7 +88,8 @@ def register_monitor(fn: Callable[[Exception], None]) -> None:
     whenever an exception's notify flag is True, or whenever a genuinely
     unhandled exception reaches this handler.
     """
-    _monitors.append(fn)
+    if fn not in _monitors:
+       _monitors.append(fn)
 
 
 def _notify_monitors(exc: Exception) -> None:
@@ -472,14 +473,12 @@ def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Respons
     # ── 1. Any BaseAppError subclass ────────────────────────────────────────
     if isinstance(exc, BaseAppError):
         if exc.internal:
-            logger.log(
-                logging.ERROR if exc.notify else logging.DEBUG,
-                "%s internal context [%s]: %s",
-                type(exc).__name__,
-                exc.code,
-                exc.internal,
-                exc_info=exc.notify,
-                extra={"request_id": request_id},
+            logger.debug(
+                    "%s internal context [%s]: %s",
+                    type(exc).__name__,
+                    exc.code,
+                    exc.internal,
+                    extra={"request_id": request_id},
             )
 
         if exc.notify:

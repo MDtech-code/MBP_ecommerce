@@ -9,7 +9,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.common.models import TimeStampedModel
 
-logger = logging.getLogger("apps.recommendations")
+logger = logging.getLogger(__name__)
 
 
 class UserInteractionLog(TimeStampedModel):
