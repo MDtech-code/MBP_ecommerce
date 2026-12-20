@@ -1,6 +1,12 @@
 """
 apps/core/exceptions.py
 ───────────────────────
+Custom application exceptions and their public error-response defaults.
+
+BaseAppError provides shared state and envelope serialization. DomainError
+and InfrastructureError add status handling; concrete subclasses declare
+their own defaults.
+
 """
 
 from __future__ import annotations
