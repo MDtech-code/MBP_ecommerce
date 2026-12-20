@@ -47,14 +47,11 @@
 | ID | Concern | Severity | Needs code I haven't seen? |
 |----|---------|----------|---------------------------|
 | C1 | Duplicate `ErrorCode` attribute with two different values | High | No |
-| C2 | Handler logs the same exception twice at ERROR | High | No |
-| C3 | `SensitiveDataFilter` doesn't actually protect secrets | High | Yes (LOGGING) |
 | C4 | Top-level `errors.code` may collapse into the specific code | Medium (design question) | Yes (app subclasses) |
 | C5 | Nested serializer errors turn into `str(dict)` | Medium | No |
 | C6 | `rateLimit` meta missing on raised app errors | Medium | Yes (throttles) |
 | C7 | `BaseAPIView` defaults to `AllowAny`, inverting the safe default | Medium | Yes (all views) |
 | C8 | `CORS_ALLOWED_ORIGINS` defined twice; localhost default wins | Medium | Yes (prod env) |
-| C9 | `print(SENTRY_DSN, ...)` leaks the DSN to stdout | Medium | No |
 | C10 | `register_monitor` may never be called; duplicate Sentry events if it is | Medium | Yes |
 | C11 | URL-level 404/500 and GraphQL bypass the contract | Medium | Yes |
 | C12 | Family codes used by infrastructure errors are not in `ErrorCode` | Low | No |
@@ -99,65 +96,9 @@ print([k for k, v in collections.Counter(names).items() if v > 1])
 
 ---
 
-### C2. Same exception logged twice at ERROR  [HIGH]
 
-**Claim.** In `custom_exception_handler`, branch 1 (`isinstance(exc, BaseAppError)`), when an error has both `internal` set and `notify=True`:
-1. `logger.log(logging.ERROR, "... internal context ...", exc_info=exc.notify)` fires, then
-2. `logger.error("%s: %s [code=...", ..., exc_info=True)` fires right after.
 
-That is two ERROR records with tracebacks for one exception. It contradicts the module docstring's "one log entry per exception" policy, and with Sentry's default logging integration it likely means two Sentry events.
 
-**Verify.** Write a throwaway test (don't commit it):
-```python
-import logging
-from apps.core.api.exceptions import custom_exception_handler
-from apps.core.exceptions import InternalServerError
-
-def test_count_logs(caplog):
-    exc = InternalServerError("boom", internal={"k": "v"})   # notify defaults True
-    with caplog.at_level(logging.DEBUG, logger="apps.core.api.exceptions"):
-        custom_exception_handler(exc, {"request": None})
-    errs = [r for r in caplog.records if r.levelno >= logging.ERROR]
-    print(len(errs), [(r.levelname, bool(r.exc_info)) for r in errs])
-    # confirmed if this prints 2 entries, both ERROR with exc_info
-```
-Repeat with `internal=None` (expect 1) and with a `DomainError(... internal={...})` (expect DEBUG + WARNING, which is also two records but at different levels).
-
-**Suggested fix (don't apply).** Emit one record per exception and attach `internal` to it via `extra={...}`, or log it only at DEBUG when `notify` is False.
-
----
-
-### C3. `SensitiveDataFilter` does not protect secrets  [HIGH]
-
-**Claim.** Five separate problems:
-
-1. **It redacts the key name, not the value.** `re.sub(r'(?i)password', '[REDACTED]', "password=hunter2")` gives `[REDACTED]=hunter2`, so the secret survives.
-2. **It mangles harmless text.** `token_expired` becomes `[REDACTED]_expired`, which corrupts error codes in logs. `Password reset sent` is also altered.
-3. **It only edits `record.msg` (the template), never `record.args`.** The handler logs `exc.code` and `exc.internal` via `%s` arguments, so anything in `internal` passes through untouched.
-4. **It ignores `extra={...}` fields.** `ExtraFieldsFormatter` prints every non-standard attribute (for example `errors=serializer.errors` from `validate_request_or_400`) after the filter has run.
-5. **The card pattern only matches `dddd-dddd-dddd-dddd`.** Plain 16-digit numbers or space-separated groups are not caught.
-
-Also a "what I couldn't see" item: whether the filter is attached to the **handlers** in `LOGGING`. A filter on a parent logger does not apply to records from child loggers, and many setups attach it to the wrong place.
-
-**Verify.**
-```python
-import logging
-from <module-containing-filter> import SensitiveDataFilter   # find the real path first
-f = SensitiveDataFilter()
-
-r1 = logging.LogRecord("t", logging.INFO, "", 0, "login password=hunter2 code=token_expired", None, None)
-f.filter(r1); print(r1.getMessage())
-# confirmed if: "login [REDACTED]=hunter2 code=[REDACTED]_expired"
-
-r2 = logging.LogRecord("t", logging.INFO, "", 0, "ctx: %s", ({"password": "hunter2"},), None)
-f.filter(r2); print(r2.getMessage())
-# confirmed if hunter2 is still visible
-```
-Then open `config/logging.py` and report: is `SensitiveDataFilter` listed under `filters`, and does **every handler** that writes to console/file/Sentry list it in its own `filters`?
-
-**Suggested fix (don't apply).** Redact by key and value (for example `password\s*[=:]\s*\S+`), process the fully formatted message (`record.getMessage()`) and scrub `record.__dict__` extras, attach the filter to handlers, and avoid matching bare words like `token`.
-
----
 
 ### C4. Top-level `errors.code` may collapse into the specific code  [MEDIUM, design question]
 
@@ -271,14 +212,6 @@ Report whether production env files set the variable explicitly. This decides wh
 
 ---
 
-### C9. DSN printed to stdout  [MEDIUM]
-
-**Claim.** Inside `if SENTRY_DSN:`, `print(SENTRY_DSN, env('SENTRY_ENVIRONMENT', ...))` writes the DSN into container and CI logs.
-
-**Verify.** `grep -n "print(" config/settings*.py`. Report the line.
-**Suggested fix (don't apply).** Remove it, or log only the environment name.
-
----
 
 ### C10. `register_monitor` never called, and Sentry duplication risk  [MEDIUM]
 
