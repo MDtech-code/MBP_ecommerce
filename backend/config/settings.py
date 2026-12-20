@@ -1,18 +1,17 @@
-import os
 from pathlib import Path
 import environ
 env=environ.Env()
 
 
-#________ django project directory path and read .env file 
+#!________ django project directory path and read .env file 
 BASE_DIR = Path(__file__).resolve().parent.parent
 environ.Env.read_env(BASE_DIR / ".env")
 
-from .logging import LOGGING
 
 
 
-# ─── Core ────────────────────────────────────────────
+
+#! ─── Core ────────────────────────────────────────────
 SECRET_KEY = env('SECRET_KEY')
 DEBUG = env.bool('DEBUG',default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost"])
@@ -24,11 +23,11 @@ SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE',default=False)
 
 
 
-# ______ Django-debug tool bar config _________________________
+#! ______ Django-debug tool bar config _________________________
 
 INTERNAL_IPS=env.list("INTERNAL_IPS",default=['127.0.0.1','localhost'])
 
-# Detect Docker internal IPs
+
 import socket
 try:
     hostname, _, ips = socket.gethostbyname_ex(socket.gethostname())
@@ -39,7 +38,7 @@ except Exception:
 
 
 
-# ─── Apps ────────────────────────────────────────────
+#! ─── Apps ────────────────────────────────────────────
 
 
 DJANGO_APPS = [
@@ -81,39 +80,39 @@ THIRD_PARTY_APPS = [
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + PROJECT_APPS
 
-
+#! ─── middleware  ──────────────────────────────
 MIDDLEWARE = [
-    # 1. Third‑party / cross‑origin
+    # Third‑party / cross‑origin
     'corsheaders.middleware.CorsMiddleware',
 
-    # 1.  track request unique ID
+    # track request unique ID
     'apps.core.middleware.RequestIDMiddleware',
-    # 3. Security 
+    # Security 
     'django.middleware.security.SecurityMiddleware',
-    # 4. serve static file before gunicorn
+    # serve static file before gunicorn
     "whitenoise.middleware.WhiteNoiseMiddleware",
-    # 5. common protections
+    # common protections
     'django.middleware.common.CommonMiddleware',
 
-    # 6. Session & authentication (needed for admin)
+    # Session & authentication (needed for admin)
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
 
-    # 7. CSRF & messages (needed for forms/admin)
+    # CSRF & messages (needed for forms/admin)
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
 
-    # 8. Clickjacking protection
+    # Clickjacking protection
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 
    
 ]
-# ─── Debug Toolbar guard ──────────────────────────────
+#! ─── Debug Toolbar guard ──────────────────────────────
 if DEBUG:
     MIDDLEWARE.append('debug_toolbar.middleware.DebugToolbarMiddleware')
 
 
-# ─── Templates (admin only) ───────────────────────────
+#! ─── Templates (admin only) ───────────────────────────
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
@@ -134,7 +133,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 
-# ─── Database ─────────────────────────────────────────
+#! ─── Database ─────────────────────────────────────────
 
 DATABASES = {
     "default": {
@@ -145,19 +144,11 @@ DATABASES = {
         "HOST": env('POSTGRES_HOST', default='localhost'),
         "PORT": env("POSTGRES_PORT", default="5432"),
     },
-    # ── TEMPORARY TEST DATABASE — DELETE AFTER TESTING ──────────────
-    #"test_db": {
-    #    "ENGINE": "django.db.backends.postgresql",
-    #    "NAME": "motorbike_parts_test",        # the DB we just created
-    #    "USER": env("POSTGRES_USER"),          # same user is fine
-    #    "PASSWORD": env("POSTGRES_PASSWORD"),
-    #    "HOST": env('POSTGRES_HOST', default='localhost'),
-    #    "PORT": env("POSTGRES_PORT", default="5432"),
-    #},
+    
 }
 
 
-# ─── Auth & Password ──────────────────────────────────
+#! ─── Auth & Password ──────────────────────────────────
 PASSWORD_MIN_LENGTH = 8
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -175,20 +166,20 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
-# ─── DRF ─────────────────────────────────────────────
+#! ─── DRF ─────────────────────────────────────────────
 REST_FRAMEWORK = {
-    #* Auto-generates OpenAPI schema (used by drf-spectacular for API docs)
+    # Auto-generates OpenAPI schema (used by drf-spectacular for API docs)
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    #* only json render  
+    # only json render  
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
    
-    #* Require all requests to be from authenticated users by default
+    # Require all requests to be from authenticated users by default
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
-    #* JWT configurations 
+    # JWT configurations 
      'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
@@ -216,12 +207,12 @@ GRAPHENE = {
     "SCHEMA": "config.schema.schema"
 }
 
-# ─── CORS ─────────────────────────────────────────────
+#! ─── CORS ─────────────────────────────────────────────
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
-    'https://localhost:5173',   # Vite dev
+    'https://localhost:5173',   
 ])
 
-# ─── JWT ──────────────────────────────────────────────
+#! ─── JWT ──────────────────────────────────────────────
 from datetime import timedelta
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=59),
@@ -231,21 +222,20 @@ SIMPLE_JWT = {
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
-# ─── Google credential  ──────────────────────────────────────────────
+#! ─── Google credential  ──────────────────────────────────────────────
 GOOGLE_CLIENT_ID     = env("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET")
 GOOGLE_REDIRECT_URI=env("GOOGLE_REDIRECT_URI")
-# ─── facebook credential  ──────────────────────────────────────────────
+#! ─── facebook credential  ──────────────────────────────────────────────
 FACEBOOK_APP_ID     = env("FACEBOOK_APP_ID")
 FACEBOOK_APP_SECRET = env("FACEBOOK_APP_SECRET")
-# ── Courier Webhook Secrets ────────────────────────────────────────────────
+#! ── Courier Webhook Secrets ────────────────────────────────────────────────
 POSTEX_WEBHOOK_SECRET  = env("POSTEX_WEBHOOK_SECRET",  default="")
 TCS_WEBHOOK_SECRET     = env("TCS_WEBHOOK_SECRET",     default="")
 LEOPARDS_WEBHOOK_SECRET = env("LEOPARDS_WEBHOOK_SECRET", default="")
 
-# ── Courier Outbound API Credentials ──────────────────────────────────────
-# Set in .env after creating courier seller accounts.
-# Empty string = API path disabled, falls back to manual AWB entry.
+#! ── Courier Outbound API Credentials ──────────────────────────────────────
+
 
 POSTEX_API_KEY      = env("POSTEX_API_KEY",      default="")
 POSTEX_API_BASE_URL = env("POSTEX_API_BASE_URL",  default="")
@@ -271,7 +261,11 @@ SAFEPAY_WEBHOOK_SECRET  = env("SAFEPAY_WEBHOOK_SECRET",  default="")
 # Payment redirect/webhook base URLs
 PAYMENT_RETURN_URL       = env("PAYMENT_RETURN_URL",      default="")
 PAYMENT_WEBHOOK_BASE_URL = env("PAYMENT_WEBHOOK_BASE_URL", default="")
-# ─── Internationalisation ─────────────────────────────
+
+
+
+
+#! ─── Internationalisation ─────────────────────────────
 
 LANGUAGE_CODE = 'en-us'
 
@@ -284,7 +278,10 @@ USE_TZ = True
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTH_USER_MODEL = "accounts.User"
-# ─── Static & Media ───────────────────────────────────
+
+
+
+#! ─── Static & Media ───────────────────────────────────
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
@@ -307,7 +304,7 @@ STORAGES = {
 
 
 
-# ─── Redis Cache ──────────────────────────────────────
+#! ─── Redis Cache ──────────────────────────────────────
 CACHES = {
     # L2 — Redis (shared, persistent across processes)
     'default': {
@@ -329,7 +326,7 @@ CACHES = {
     }
 }
 
-# ─── Celery ───────────────────────────────────────────
+#! ─── Celery ───────────────────────────────────────────
 CELERY_BROKER_URL = env('REDIS_URL', default='redis://127.0.0.1:6380/0')
 CELERY_RESULT_BACKEND = env('REDIS_URL', default='redis://127.0.0.1:6380/0')
 
@@ -355,7 +352,9 @@ DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 BRAND_NAME = "BikeExpress"          
 SUPPORT_EMAIL = "support@bikexpress.com" 
 FRONTEND_URL = env('FRONTEND_URL', default='https://localhost:5173')
-# ─── Sentry ───────────────────────────────────────────
+
+
+#! ─── Sentry ───────────────────────────────────────────
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.celery import CeleryIntegration
@@ -374,89 +373,5 @@ if SENTRY_DSN:
             RedisIntegration(),
         ],
         traces_sample_rate=1.0,
-        send_default_pii=False,  # don't send personal data
+        send_default_pii=False,
     )
-# ─── Storage ──────────────────────────────────────────
-# Production: uncomment and configure S3
-# DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
-# AWS_STORAGE_BUCKET_NAME = env('AWS_STORAGE_BUCKET_NAME')
-# AWS_ACCESS_KEY_ID = env('AWS_ACCESS_KEY_ID')
-# AWS_SECRET_ACCESS_KEY = env('AWS_SECRET_ACCESS_KEY')
-
-# ─── Logging ──────────────────────────────────────────
-
-# LOGS_DIR = BASE_DIR / 'logs'
-# LOGS_DIR.mkdir(exist_ok=True)
-# LOGGING = {
-#     'version': 1,
-#     'disable_existing_loggers': False,
-#     'filters': {
-#         'sensitive_data': {
-#             '()': 'apps.core.logging.SensitiveDataFilter',
-#         }
-#     },
-#     'formatters': {
-#         'verbose': {
-#             'format': '[{asctime}] {levelname} {name} {message}',
-#             'style': '{',
-#             'datefmt': '%Y-%m-%d %H:%M:%S',
-#         },
-#     },
-#     'handlers': {
-        
-#         'core_file':{
-#             'level': 'INFO',
-#             'class': 'logging.FileHandler',
-#             'filename': str(LOGS_DIR / 'core.log'),
-#             'formatter': 'verbose',
-
-#         },
-#         'accounts_file':{
-#             'level': 'INFO',
-#             'class': 'logging.FileHandler',
-#             'filename': str(LOGS_DIR / 'accounts.log'),
-#             'formatter': 'verbose',
-
-#         },
-#         'products_file': {
-#     'level': 'INFO',
-#     'class': 'logging.FileHandler',
-#     'filename': str(LOGS_DIR / 'products.log'),
-#     'formatter': 'verbose',
-# },
-# 'orders_file': {
-#     'level': 'INFO',
-#     'class': 'logging.FileHandler',
-#     'filename': str(LOGS_DIR / 'orders.log'),
-#     'formatter': 'verbose',
-# },
-# 'cart_file': {
-#     'level': 'INFO',
-#     'class': 'logging.FileHandler',
-#     'filename': str(LOGS_DIR / 'cart.log'),
-#     'formatter': 'verbose',
-# },
-#         'console': {
-#             'class': 'logging.StreamHandler',
-#             'formatter': 'verbose',
-#             'level': 'DEBUG',
-#         },
-#         'file': {
-#             'class': 'logging.FileHandler',
-#             'filename': str(LOGS_DIR / 'django.log'),
-#             'formatter': 'verbose',
-#             'filters': ['sensitive_data'],
-#             'level': 'DEBUG',
-#         },
-#     },
-#     'loggers': {
-#     'apps.accounts': {'handlers': ['console', 'accounts_file'], 'level': 'DEBUG', 'propagate': False},
-#     'apps.products': {'handlers': ['console', 'products_file'], 'level': 'DEBUG', 'propagate': False},
-#     'apps.orders':   {'handlers': ['console', 'orders_file'],   'level': 'DEBUG', 'propagate': False},
-#     'apps.cart':     {'handlers': ['console', 'cart_file'],     'level': 'DEBUG', 'propagate': False},
-#     'apps.core':     {'handlers': ['console', 'core_file'],     'level': 'DEBUG', 'propagate': False},
-#     'celery':        {'handlers': ['console', 'file'], 'level': 'INFO',  'propagate': False},
-#     'django':        {'handlers': ['console', 'file'], 'level': 'INFO',  'propagate': False},
-#     '':              {'handlers': ['console', 'file'], 'level': 'WARNING'},
-# },
-# }
