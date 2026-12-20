@@ -11,6 +11,8 @@ from rest_framework import status
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from collections.abc import Iterable, Mapping
+from typing import Any
 
 from apps.core.exceptions import (  
     AuthenticationRequiredError,
@@ -28,7 +30,7 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
 
     permission_classes = [AllowAny]
 
-    # ── Success helpers ───────────────────────────────────────────────────────
+    #! ── Success helpers ───────────────────────────────────────────────────────
 
     def success_response(
         self,
@@ -47,19 +49,36 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
         )
 
 
-
-    def list_response(self,*,data: Any,message: str = "Request successful",meta: dict[str, Any] | None = None,) -> Response:
-
-        if isinstance(data, dict):
-            raise TypeError(
-                "list_response() received a dict — use success_response() for single resources."
-            )
     
-        return self.success_response(
-            data=list(data) if data is not None else [],
-            message=message,
-            meta=meta,
-        )
+
+
+    def list_response(
+        self,
+        *,
+        data: Iterable[Any] | None,
+        message: str = "Request successful",
+        meta: dict[str, Any] | None = None,
+    ) -> Response:
+            if data is None:
+                items: list[Any] = []
+            elif isinstance(data, Mapping):
+                raise TypeError(
+                    "list_response() received a mapping; use success_response() for single resources."
+                )
+            elif isinstance(data, (str, bytes, bytearray)):
+                raise TypeError(
+                    "list_response() received a string; pass a list of items instead."
+                )
+            elif isinstance(data, Iterable):
+                items = list(data)
+            else:
+                raise TypeError(
+                    f"list_response() expects an iterable, got {type(data).__name__}."
+                )
+
+            return self.success_response(data=items, message=message, meta=meta)
+
+    
 
     def created_response(
         self,
