@@ -7,8 +7,8 @@ env=environ.Env()
 BASE_DIR = Path(__file__).resolve().parent.parent
 environ.Env.read_env(BASE_DIR / ".env")
 
-
-
+#! Required by Django (consumes externally)
+from .logging import LOGGING
 
 
 #! ─── Core ────────────────────────────────────────────
