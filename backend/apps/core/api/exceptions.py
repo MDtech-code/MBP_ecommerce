@@ -61,9 +61,7 @@ import logging
 from typing import Any, Callable
 
 from django.conf import settings
-from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
-from django.http import Http404
-from rest_framework import exceptions as drf_exceptions
+
 from rest_framework.exceptions import ErrorDetail, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -73,6 +71,14 @@ from rest_framework.views import exception_handler
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import BaseAppError
 from datetime import datetime, timezone as dt_timezone
+
+
+
+from apps.core.api.error_maps import (
+    resolve_error_family,
+    status_to_error_code,
+    status_to_message,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -103,17 +109,12 @@ def _notify_monitors(exc: Exception) -> None:
 
 
 def _app_error_family(exc: BaseAppError) -> str:
-    """Name an application error from its class, not from its status.
 
-    A concrete subclass declares its own family and that always wins. The base
-    DomainError declares only the generic 'domain_error', yet it is also raised
-    directly with 409/422 for conflicts and unprocessable requests; those keep
-    the status-derived family so they are not renamed to domain_error.
-    """
+    
     declared = getattr(type(exc), "default_code", None)
     if declared and declared != ErrorCode.DOMAIN_ERROR:
         return declared
-    mapped = _status_to_error_code(exc.status_code)
+    mapped = status_to_error_code(exc.status_code)
     return ErrorCode.DOMAIN_ERROR if mapped == ErrorCode.BAD_REQUEST else mapped
 
 
@@ -127,52 +128,7 @@ def build_envelope_from_exception(exc: BaseAppError) -> dict[str, Any]:
     }
 
 
-#! ─── error family resolution  ─────────────────────────────────────────
 
-# DRF exception classes whose own default_code is not part of the public
-# vocabulary, mapped onto the family each one actually represents.
-_DRF_ERROR_FAMILIES: dict[type[Exception], str] = {
-    drf_exceptions.ValidationError: ErrorCode.VALIDATION_ERROR,
-    drf_exceptions.ParseError: ErrorCode.PARSE_ERROR,
-    drf_exceptions.NotAuthenticated: ErrorCode.AUTHENTICATION_ERROR,
-    drf_exceptions.AuthenticationFailed: ErrorCode.AUTHENTICATION_ERROR,
-    drf_exceptions.PermissionDenied: ErrorCode.PERMISSION_ERROR,
-    drf_exceptions.NotFound: ErrorCode.NOT_FOUND,
-    drf_exceptions.MethodNotAllowed: ErrorCode.METHOD_NOT_ALLOWED,
-    drf_exceptions.NotAcceptable: ErrorCode.NOT_ACCEPTABLE,
-    drf_exceptions.UnsupportedMediaType: ErrorCode.UNSUPPORTED_MEDIA_TYPE,
-    drf_exceptions.Throttled: ErrorCode.RATE_LIMIT_EXCEEDED,
-}
-
-# Django's Http404 / PermissionDenied keep their identity here. DRF rebuilds
-# them as fresh objects inside exception_handler(), so the exception reaching
-# this module is still the original Django class and carries no default_code.
-# 5xx intentionally resolve to server_error: detail is not published above a
-# server error, so the family name is the most specific true statement.
-_DJANGO_ERROR_FAMILIES: dict[type[Exception], str] = {
-    Http404: ErrorCode.NOT_FOUND,
-    DjangoPermissionDenied: ErrorCode.PERMISSION_ERROR,
-}
-
-_ERROR_FAMILY_BY_CLASS: dict[type[Exception], str] = {
-    **_DRF_ERROR_FAMILIES,
-    **_DJANGO_ERROR_FAMILIES,
-}
-
-
-def _resolve_error_family(exc: Exception, status_code: int) -> str:
-    """Name the error family from the exception's declared identity.
-
-    Walks the MRO so subclasses inherit their family, which is what makes
-    SimpleJWT's InvalidToken (a DRF AuthenticationFailed subclass) resolve
-    without naming it here. Status is only a fallback for exceptions that
-    declare nothing at all.
-    """
-    for cls in type(exc).__mro__:
-        family = _ERROR_FAMILY_BY_CLASS.get(cls)
-        if family is not None:
-            return family
-    return _status_to_error_code(status_code)
 
 
 def _exception_message(exc: Exception, response_data: Any) -> str | None:
@@ -219,7 +175,7 @@ def _non_fields_unexpected(exc: Exception, *, status_code: int) -> dict[str, Any
     
     return {
         "category": "unexpected",
-        "message": str(exc) if settings.DEBUG else _status_to_message(status_code),
+        "message": str(exc) if settings.DEBUG else status_to_message(status_code),
         "code": ErrorCode.SERVER_ERROR,
         "extra": None,
     }
@@ -239,18 +195,21 @@ def _extract_error_detail(detail: Any) -> dict[str, str]:
 
 
 def _resolve_single(value: Any) -> dict[str, Any]:
+    
     """Resolve one field's error value without discarding extra messages.
-
     The first message stays in message/code so existing clients keep working.
     When DRF supplies more than one message for the same field, every message
     is also exposed under details instead of being silently dropped.
     """
+
     if isinstance(value, list) and value:
-        resolved = _extract_error_detail(value[0])
-        if len(value) > 1:
-            resolved["details"] = [_extract_error_detail(item) for item in value]
+        extracted = [_extract_error_detail(item) for item in value]
+        resolved = dict(extracted[0])
+        if len(extracted) > 1:
+            resolved["details"] = extracted
         return resolved
     return _extract_error_detail(value)
+    
 
 
 def _resolve_non_field(value: Any, *, category: str) -> dict[str, Any]:
@@ -279,13 +238,8 @@ def _format_drf_errors(
     error_code: str | None = None,
     message: str | None = None,
 ) -> dict[str, Any]:
-    """Choose the interpretation using the category selected by the caller.
+    
 
-    The default preserves serializer-error handling in BaseAPIView.error_response().
-    Other DRF errors must not interpret public response metadata as input fields.
-    error_code and message are supplied by the handler when it knows the
-    exception's identity; both fall back to the status maps when omitted.
-    """
     if category == "validation":
         return _format_validation_errors(data, status_code, error_code=error_code)
     return _format_general_error(
@@ -293,17 +247,13 @@ def _format_drf_errors(
     )
 
 
-def _format_validation_errors(
-    data: Any, status_code: int, *, error_code: str | None = None
-) -> dict[str, Any]:
-    """Preserve the first-message policy while keeping every reported message.
+def _format_validation_errors(data: Any, status_code: int, *, error_code: str | None = None) -> dict[str, Any]:
 
-    Reaching this function already means the payload is serializer validation,
-    regardless of whether the caller passed an explicit code.
-    """
+
     top_level_code = error_code or ErrorCode.VALIDATION_ERROR
     fields: dict[str, Any] = {}
     non_fields: dict[str, Any] | None = None
+    
 
     if isinstance(data, dict):
         for field, value in data.items():
@@ -344,7 +294,7 @@ def _format_general_error(
     value is retained under extra.detail with a status-based message. No exception
     attributes are inspected, and the input body is not mutated.
     """
-    top_level_code = error_code or _status_to_error_code(status_code)
+    top_level_code = error_code or status_to_error_code(status_code)
     extra: dict[str, Any] = {}
 
     if isinstance(data, dict):
@@ -364,7 +314,7 @@ def _format_general_error(
     else:
         non_fields = {
             "category": category,
-            "message": message or _status_to_message(status_code),
+            "message": message or status_to_message(status_code),
             "code": top_level_code,
             "extra": None,
         }
@@ -374,7 +324,7 @@ def _format_general_error(
     if isinstance(explicit_code, str) and explicit_code:
         non_fields["code"] = str(explicit_code)
     elif isinstance(data, dict) and "code" in data:
-        # A non-string code is public data, not a machine-readable reason code.
+        
         extra["code"] = explicit_code
 
     non_fields["extra"] = extra if extra else None
@@ -385,45 +335,7 @@ def _format_general_error(
     }
 
 
-# ─── HTTP mapping helpers  ────────────────────────────────────────────
 
-def _status_to_error_code(status_code: int) -> str:
-    """Fallback family name for exceptions that declare none of their own.
-
-    400 is bad_request, not validation_error: malformed JSON and business-rule
-    failures both return 400, and only one of them is validation. Validation
-    itself is detected from the exception class, not from the number.
-    """
-    return {
-        400: ErrorCode.BAD_REQUEST,
-        401: ErrorCode.AUTHENTICATION_ERROR,
-        403: ErrorCode.PERMISSION_ERROR,
-        404: ErrorCode.NOT_FOUND,
-        405: ErrorCode.METHOD_NOT_ALLOWED,
-        406: ErrorCode.NOT_ACCEPTABLE,
-        409: ErrorCode.CONFLICT_ERROR,
-        415: ErrorCode.UNSUPPORTED_MEDIA_TYPE,
-        422: ErrorCode.UNPROCESSABLE_ENTITY_ERROR,
-        429: ErrorCode.RATE_LIMIT_EXCEEDED,
-        500: ErrorCode.SERVER_ERROR,
-        503: ErrorCode.SERVER_ERROR,
-    }.get(status_code, ErrorCode.SERVER_ERROR)
-
-
-def _status_to_message(status_code: int) -> str:
-    
-    return {
-        400: "Invalid request data.",
-        401: "Authentication required.",
-        403: "You do not have permission to perform this action.",
-        404: "The requested resource was not found.",
-        405: "Method not allowed.",
-        409: "This action conflicts with the current state of the resource.",
-        422: "Invalid request data.",
-        429: "Too many requests. Please slow down.",
-        500: "An unexpected error occurred. Please try again later.",
-        503: "The service is temporarily unavailable. Please try again shortly.",
-    }.get(status_code, "Request failed.")
 
 
 # ─── Response builder  ────────────────────────────────────────────────
@@ -450,7 +362,7 @@ def _build_response(
     response = Response(
         {
             "success": False,
-            "message": message or _status_to_message(status_code),
+            "message": message or status_to_message(status_code),
             "data": None,
             "errors": errors,
             "meta": meta,
@@ -513,7 +425,7 @@ def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Respons
     response = exception_handler(exc, context)
 
     if response is not None:
-        # HTTP 400 alone cannot distinguish validation from malformed requests.
+        
         if isinstance(exc, ValidationError):
             category = "validation"
         elif response.status_code >= 500:
@@ -521,11 +433,10 @@ def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Respons
         else:
             category = "request"
 
-        # Name the family and message from the exception itself; the status
-        # maps are only reached for exceptions that declare nothing.
-        error_code = _resolve_error_family(exc, response.status_code)
+        
+        error_code = resolve_error_family(exc, response.status_code)
         response_message = _exception_message(exc, response.data)
-        status_summary = _status_to_message(response.status_code)
+        status_summary = status_to_message(response.status_code)
 
         if response.status_code >= 500:
             _notify_monitors(exc)

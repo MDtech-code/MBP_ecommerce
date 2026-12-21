@@ -5,14 +5,14 @@ apps/core/api/views.py
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any,TYPE_CHECKING
 
 from rest_framework import status
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from collections.abc import Iterable, Mapping
-from typing import Any
+
 
 from apps.core.exceptions import (  
     AuthenticationRequiredError,
@@ -23,6 +23,9 @@ from apps.core.exceptions import (
 from .exceptions import build_envelope_from_exception, _format_drf_errors
 from .mixins import APIResponseMixin
 from datetime import datetime, timezone as dt_timezone
+
+if TYPE_CHECKING:
+    from apps.core.exceptions import (BaseAppError)
 
 
 class BaseAPIView(APIResponseMixin, GenericAPIView):
@@ -48,8 +51,6 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
             meta=meta,
         )
 
-
-    
 
 
     def list_response(
@@ -129,6 +130,13 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
             errors=serializer.errors,
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+
+
+
+
+
+
+
 
     def app_error_response(self, *, exc: BaseAppError) -> Response:
         

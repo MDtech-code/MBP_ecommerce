@@ -13,7 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.core.api.views import BaseAPIView
-from apps.core.exceptions import DomainError
+from apps.core.exceptions import DomainError,BaseAppError
 from apps.core.permissions import IsNotAuthenticated
 from apps.core.throttles import CustomAnonRateThrottle
 
@@ -72,7 +72,7 @@ class RegisterView(BaseAPIView):
 
         try:
             user = register_user(**serializer.validated_data)
-        except DomainError as exc:
+        except BaseAppError as exc:
             return self.app_error_response(exc=exc)
 
         logger.info(
