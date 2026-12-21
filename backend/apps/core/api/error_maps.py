@@ -71,9 +71,6 @@ DEFAULT_STATUS_MESSAGE = "Request failed."
 
 
 # ─── DRF exception class → family ─────────────────────────────────────────────
-# DRF classes whose own default_code is not part of the public vocabulary,
-# mapped onto the family each one represents.
-
 DRF_ERROR_FAMILIES: Mapping[type[Exception], str] = MappingProxyType({
     drf_exceptions.ValidationError: ErrorCode.VALIDATION_ERROR,
     drf_exceptions.ParseError: ErrorCode.PARSE_ERROR,
@@ -89,10 +86,6 @@ DRF_ERROR_FAMILIES: Mapping[type[Exception], str] = MappingProxyType({
 
 
 # ─── Django exception class → family ──────────────────────────────────────────
-# Django's Http404 and PermissionDenied keep their identity here. DRF rebuilds
-# them inside exception_handler(), but the original class reaches the handler
-# and carries no default_code. 5xx intentionally resolve to server_error:
-# detail is not published above a server error.
 
 DJANGO_ERROR_FAMILIES: Mapping[type[Exception], str] = MappingProxyType({
     Http404: ErrorCode.NOT_FOUND,
@@ -118,13 +111,7 @@ def status_to_message(status_code: int) -> str:
 
 
 def resolve_error_family(exc: Exception, status_code: int) -> str:
-    """Name the family from the exception's class identity.
-
-    Walks the MRO so subclasses inherit their family. For example, SimpleJWT's
-    InvalidToken, a subclass of DRF's AuthenticationFailed, resolves without
-    being listed here. Status is only a fallback for exceptions that declare
-    nothing at all.
-    """
+   
     for cls in type(exc).__mro__:
         family = ERROR_FAMILY_BY_CLASS.get(cls)
         if family is not None:

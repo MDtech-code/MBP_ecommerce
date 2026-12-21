@@ -141,6 +141,7 @@ def _exception_message(exc: Exception, response_data: Any) -> str | None:
     if getattr(exc, "status_code", 500) >= 500:
         return None
     detail = getattr(exc, "detail", None)
+    
     if isinstance(detail, str) and detail:
         return str(detail)
     if isinstance(response_data, dict):
@@ -179,7 +180,7 @@ def _non_fields_unexpected(exc: Exception, *, status_code: int) -> dict[str, Any
     }
 
 
-#! ─── error detail  helpers  ─────────────────────────────────────────────
+#! ─── Fields error detail  helpers  ─────────────────────────────────────────────
 
 def _extract_error_detail(detail: Any) -> dict[str, str]:
     
@@ -292,6 +293,8 @@ def _format_general_error(
     value is retained under extra.detail with a status-based message. No exception
     attributes are inspected, and the input body is not mutated.
     """
+    
+
     top_level_code = error_code or status_to_error_code(status_code)
     extra: dict[str, Any] = {}
 
@@ -372,7 +375,7 @@ def _build_response(
 
 # ─── Main handler ─────────────────────────────────────────────────────────────
 def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
-    print("catch kar liya ahhhhh ",exc,type(exc),type(exc).__mro__)
+    
     
     request: Request | None = context.get("request")
     request_id: str | None = getattr(request, "id", None)
@@ -418,7 +421,9 @@ def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Respons
         )
 
     # ── 2. DRF-recognized exception ─────────────────────────────────────────
+    
     response = exception_handler(exc, context)
+    
 
     if response is not None:
         
