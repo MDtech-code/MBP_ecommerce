@@ -67,7 +67,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import exception_handler
-
+from .response_metadata import build_rate_limit_meta
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import BaseAppError
 from datetime import datetime, timezone as dt_timezone
@@ -109,8 +109,6 @@ def _notify_monitors(exc: Exception) -> None:
 
 
 def _app_error_family(exc: BaseAppError) -> str:
-
-    
     declared = getattr(type(exc), "default_code", None)
     if declared and declared != ErrorCode.DOMAIN_ERROR:
         return declared
@@ -350,14 +348,11 @@ def _build_response(
 ) -> Response:
     """Build the error envelope. message is the exception's own text when known."""
     meta: dict[str, Any] = {"request_id": request_id}
+    rate_limit = build_rate_limit_meta(request)
+    if rate_limit is not None:
+        meta["rateLimit"] = rate_limit
 
-    rate_info = getattr(request, "_rate_limit_info", None) if request else None
-    if rate_info:
-        meta["rateLimit"] = {
-            "limit": rate_info["limit"],
-            "remaining": rate_info["remaining"],
-            "resetAt": datetime.fromtimestamp(rate_info["reset_at"], tz=dt_timezone.utc).isoformat(),
-        }
+    
 
     response = Response(
         {
@@ -376,8 +371,8 @@ def _build_response(
 
 
 # ─── Main handler ─────────────────────────────────────────────────────────────
-
 def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
+    print("catch kar liya ahhhhh ",exc,type(exc),type(exc).__mro__)
     
     request: Request | None = context.get("request")
     request_id: str | None = getattr(request, "id", None)
@@ -418,6 +413,7 @@ def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Respons
             status_code=exc.status_code,
             errors=build_envelope_from_exception(exc),
             request_id=request_id,
+            request=request,
             message=exc.message,
         )
 
@@ -486,4 +482,5 @@ def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Respons
             "non_fields": _non_fields_unexpected(exc, status_code=500),
         },
         request_id=request_id,
+        request=request,
     )

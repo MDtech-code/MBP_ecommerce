@@ -70,10 +70,11 @@ class RegisterView(BaseAPIView):
 
         
 
-        try:
-            user = register_user(**serializer.validated_data)
-        except BaseAppError as exc:
-            return self.app_error_response(exc=exc)
+        # try:
+        #     user = register_user(**serializer.validated_data)
+        # except BaseAppError as exc:
+        #     return self.app_error_response(exc=exc)
+        user = register_user(**serializer.validated_data)
 
         logger.info(
             "New user registered successfully",

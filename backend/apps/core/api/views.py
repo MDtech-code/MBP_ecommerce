@@ -12,7 +12,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from collections.abc import Iterable, Mapping
-
+from .response_metadata import build_rate_limit_meta
 
 from apps.core.exceptions import (  
     AuthenticationRequiredError,
@@ -168,21 +168,18 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
     # ── Payload hook ──────────────────────────────────────────────────────────
 
     def transform_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """
-        Inject request_id into every response's meta .       
-        """
+        """Inject request ID and rate-limit metadata into the response."""
         request_id = getattr(self.request, "id", None)
+    
         if request_id:
             if payload.get("meta") is None:
                 payload["meta"] = {}
             payload["meta"]["request_id"] = request_id
-        rate_info = getattr(self.request, "_rate_limit_info", None)
-        if rate_info:
+    
+        rate_limit = build_rate_limit_meta(self.request)
+        if rate_limit is not None:
             if payload.get("meta") is None:
                 payload["meta"] = {}
-            payload["meta"]["rateLimit"] = {
-                "limit": rate_info["limit"],
-                "remaining": rate_info["remaining"],
-                "resetAt": datetime.fromtimestamp(rate_info["reset_at"], tz=dt_timezone.utc).isoformat(),
-            }
+            payload["meta"]["rateLimit"] = rate_limit
+    
         return payload

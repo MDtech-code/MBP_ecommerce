@@ -50,8 +50,8 @@
 | C4 | Top-level `errors.code` may collapse into the specific code | Medium (design question) | Yes (app subclasses) |
 | C5 | Nested serializer errors turn into `str(dict)` | Medium | No |
 | C6 | `rateLimit` meta missing on raised app errors | Medium | Yes (throttles) |
-| C7 | `BaseAPIView` defaults to `AllowAny`, inverting the safe default | Medium | Yes (all views) |
-| C8 | `CORS_ALLOWED_ORIGINS` defined twice; localhost default wins | Medium | Yes (prod env) |
+
+
 | C10 | `register_monitor` may never be called; duplicate Sentry events if it is | Medium | Yes |
 | C11 | URL-level 404/500 and GraphQL bypass the contract | Medium | Yes |
 | C12 | Family codes used by infrastructure errors are not in `ErrorCode` | Low | No |
