@@ -1,8 +1,7 @@
 # apps/accounts/views/password_reset.py
 #
 # Reviewed password-reset views: Password Reset Request · Password Reset Confirm.
-# Moved verbatim from the old apps/accounts/views.py — dead code, comments
-# and print statements are intentionally left untouched.
+# Kept in a dedicated module with the shared response and throttle helpers.
 from __future__ import annotations
 
 import logging
@@ -46,7 +45,7 @@ class PasswordResetRequestView(BaseAPIView):
     """
 
     permission_classes = [AllowAny]
-    # throttle_classes   = [CustomAnonRateThrottle, PasswordResetEmailRateThrottle]
+    throttle_classes = [CustomAnonRateThrottle, PasswordResetEmailRateThrottle]
     serializer_class = PasswordResetRequestSerializer
     @enumeration_safe()
     def post(self, request: Request) -> Response:

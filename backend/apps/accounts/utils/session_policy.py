@@ -9,7 +9,6 @@ from .session_constants import REMEMBER_ME_CLAIM,REMEMBER_ME_LIFETIME
 
 
 def apply_session_class(refresh, *, remember_me: bool):
-    print("someone using me ")
     """remember_me=True → claim + 7-day lifetime. False → settings default (1 day)."""
     if remember_me:
         refresh[REMEMBER_ME_CLAIM] = True

@@ -12,6 +12,7 @@ import requests
 from django.core.files.base import ContentFile
 
 from apps.accounts.models import User
+from apps.common.utils.email_utils import mask_email
 
 from apps.core.exceptions import DomainError
 from apps.core.error_codes import ErrorCode
@@ -44,7 +45,6 @@ def _record_inactive_attempt(user, social_data, ip_address, user_agent) -> None:
 def login_or_register_social_user(social_data: SocialUserData ,*,
     ip_address: str | None = None,
     user_agent: str = "",) -> User:
-    print(social_data)
     """
     Core business logic for all social authentication flows.
 
@@ -103,11 +103,10 @@ def login_or_register_social_user(social_data: SocialUserData ,*,
         Exception:   Unexpected DB error — logged and re-raised.
     """
     log_context = {
-        "provider":    social_data.provider,
-        "provider_id": social_data.provider_id,
-        "email":       social_data.email,
+        "provider": social_data.provider,
+        "email": mask_email(social_data.email),
         "ip_address": ip_address,
-        "user_agent":user_agent,
+        "user_agent": user_agent,
     }
 
 
@@ -208,8 +207,7 @@ def create_social_auth_session(social_data: SocialUserData,*,ip_address: str | N
 
 
 
-# Guard against a provider URL redirecting somewhere unexpectedly large —
-# no legitimate OAuth provider avatar should exceed this.
+# Cap avatar downloads; legitimate provider profile photos are much smaller.
 MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5MB
 
 ALLOWED_CONTENT_TYPES = {
@@ -218,7 +216,38 @@ ALLOWED_CONTENT_TYPES = {
     "image/webp": "webp",
 }
 
+_ALLOWED_AVATAR_HOSTS = frozenset({
+    "graph.facebook.com",
+    "platform-lookaside.fbsbx.com",
+})
+_ALLOWED_AVATAR_HOST_SUFFIXES = (
+    ".googleusercontent.com",
+    ".fbcdn.net",
+)
 
+
+def _is_trusted_avatar_url(avatar_url: str) -> bool:
+    """Accept HTTPS image URLs only from the supported providers' CDNs."""
+    try:
+        parsed = urlparse(avatar_url)
+        port = parsed.port
+    except (TypeError, ValueError):
+        return False
+
+    hostname = (parsed.hostname or "").lower().rstrip(".")
+    if (
+        parsed.scheme.lower() != "https"
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in (None, 443)
+    ):
+        return False
+
+    return (
+        hostname in _ALLOWED_AVATAR_HOSTS
+        or any(hostname.endswith(suffix) for suffix in _ALLOWED_AVATAR_HOST_SUFFIXES)
+    )
 
 
 def _sync_provider_avatar(*, user_profile, avatar_url: str) -> bool:
@@ -244,64 +273,95 @@ def _sync_provider_avatar(*, user_profile, avatar_url: str) -> bool:
 
     Returns:
         True if the avatar was successfully downloaded and saved,
-        False otherwise (empty URL, download failure, invalid content
-        type, oversized response).
+        False otherwise (empty or untrusted URL, download/processing failure,
+        invalid content type, oversized response, or storage failure).
     """
     if not avatar_url:
         return False
 
+    user_id = user_profile.user_id
+    if not _is_trusted_avatar_url(avatar_url):
+        logger.warning(
+            "Avatar sync — rejected untrusted provider avatar URL",
+            extra={"user_id": user_id},
+        )
+        return False
+
     try:
-        response = requests.get(avatar_url, timeout=10, stream=True)
-    except requests.RequestException:
+        # Do not follow redirects: an allowed CDN must not be able to redirect
+        # this server-side fetch to an arbitrary host or private network address.
+        with requests.get(
+            avatar_url,
+            timeout=10,
+            stream=True,
+            allow_redirects=False,
+        ) as response:
+            if response.status_code != 200:
+                logger.warning(
+                    "Avatar sync — provider avatar URL returned non-200",
+                    extra={"user_id": user_id, "status_code": response.status_code},
+                )
+                return False
+
+            content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
+            extension = ALLOWED_CONTENT_TYPES.get(content_type)
+            if not extension:
+                logger.warning(
+                    "Avatar sync — unexpected content type, skipping",
+                    extra={"user_id": user_id, "content_type": content_type},
+                )
+                return False
+
+            content_length = response.headers.get("Content-Length")
+            if content_length:
+                try:
+                    content_length_value = int(content_length)
+                except (TypeError, ValueError):
+                    logger.warning(
+                        "Avatar sync — invalid content length, skipping",
+                        extra={"user_id": user_id},
+                    )
+                    return False
+                if content_length_value < 0 or content_length_value > MAX_AVATAR_BYTES:
+                    logger.warning(
+                        "Avatar sync — provider avatar exceeds size limit, skipping",
+                        extra={"user_id": user_id},
+                    )
+                    return False
+
+            # Content-Length is not always present or trustworthy. Enforce the
+            # limit on the decoded body as well, and close the response on every
+            # success and early-return path via the context manager.
+            content = response.raw.read(MAX_AVATAR_BYTES + 1, decode_content=True)
+            if len(content) > MAX_AVATAR_BYTES:
+                logger.warning(
+                    "Avatar sync — provider avatar body exceeded size limit, skipping",
+                    extra={"user_id": user_id},
+                )
+                return False
+
+        user_profile.avatar.save(
+            f"user_{user_id}_social_avatar.{extension}",
+            ContentFile(content),
+            save=True,
+        )
+    except requests.RequestException as exc:
         logger.warning(
             "Avatar sync — failed to fetch provider avatar",
-            extra={"user_id": user_profile.user_id, "avatar_url": avatar_url},
+            extra={"user_id": user_id, "failure": type(exc).__name__},
         )
         return False
-
-    if response.status_code != 200:
+    except Exception as exc:
+        # Avatar sync is best-effort; malformed provider metadata, read errors,
+        # or storage failures must not turn an otherwise valid login into 500.
         logger.warning(
-            "Avatar sync — provider avatar URL returned non-200",
-            extra={
-                "user_id": user_profile.user_id,
-                "status_code": response.status_code,
-            },
+            "Avatar sync — non-fatal avatar processing failure",
+            extra={"user_id": user_id, "failure": type(exc).__name__},
         )
         return False
-
-    content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
-    extension = ALLOWED_CONTENT_TYPES.get(content_type)
-    if not extension:
-        logger.warning(
-            "Avatar sync — unexpected content type, skipping",
-            extra={"user_id": user_profile.user_id, "content_type": content_type},
-        )
-        return False
-
-    content_length = response.headers.get("Content-Length")
-    if content_length and int(content_length) > MAX_AVATAR_BYTES:
-        logger.warning(
-            "Avatar sync — provider avatar exceeds size limit, skipping",
-            extra={"user_id": user_profile.user_id, "content_length": content_length},
-        )
-        return False
-
-    # Content-Length header isn't always present/trustworthy — enforce
-    # the real limit while actually reading the body, not just trusting
-    # the header.
-    content = response.raw.read(MAX_AVATAR_BYTES + 1, decode_content=True)
-    if len(content) > MAX_AVATAR_BYTES:
-        logger.warning(
-            "Avatar sync — provider avatar body exceeded size limit, skipping",
-            extra={"user_id": user_profile.user_id},
-        )
-        return False
-
-    filename = f"{urlparse(avatar_url).netloc or 'social'}_avatar.{extension}"
-    user_profile.avatar.save(filename, ContentFile(content), save=True)
 
     logger.info(
         "Avatar sync — provider avatar saved",
-        extra={"user_id": user_profile.user_id},
+        extra={"user_id": user_id},
     )
     return True

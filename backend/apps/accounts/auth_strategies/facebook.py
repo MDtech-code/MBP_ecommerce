@@ -42,7 +42,7 @@ class FacebookAuthStrategy(BaseAuthStrategy):
 
         # Token must be valid
         if not data.get("is_valid"):
-            logger.warning("Facebook token is_valid=False: %s", payload)
+            logger.warning("Facebook token validation failed: is_valid=False")
             raise DomainError(
                 "Invalid or expired Facebook token.",
                 code=ErrorCode.INVALID_SOCIAL_TOKEN,

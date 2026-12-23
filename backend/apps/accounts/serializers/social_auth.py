@@ -10,6 +10,7 @@ import logging
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from apps.core.error_codes import ErrorCode
 from apps.core.field_messages import FieldMessage
 from apps.accounts.auth_strategies.registry import auth_strategy_registry
 from apps.accounts.choices.social_provider import SocialProvider
@@ -44,7 +45,8 @@ class SocialAuthSerializer(serializers.Serializer):
         normalized = value.strip().lower()
         if normalized not in SUPPORTED_SOCIAL_PROVIDERS:
             raise serializers.ValidationError(
-                _("'%(value)s' is not a supported authentication provider.") % {"value": value}
+                _("'%(value)s' is not a supported authentication provider.") % {"value": value},
+                code=ErrorCode.UNSUPPORTED_AUTH_PROVIDER,
             )
         return normalized
 

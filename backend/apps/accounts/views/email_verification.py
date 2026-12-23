@@ -1,8 +1,7 @@
 # apps/accounts/views/email_verification.py
 #
 # Reviewed email-verification views: Verify Email · Resend Verification.
-# Moved verbatim from the old apps/accounts/views.py — dead code, comments
-# and print statements are intentionally left untouched.
+# Kept in a dedicated module with the shared response and throttle helpers.
 from __future__ import annotations
 
 import logging
@@ -108,12 +107,11 @@ class ResendVerificationView(BaseAPIView):
     """
 
     permission_classes = [AllowAny]
-    # throttle_classes = [CustomAnonRateThrottle, ResendEmailRateThrottle]
+    throttle_classes = [CustomAnonRateThrottle, ResendEmailRateThrottle]
     serializer_class = ResendVerificationSerializer
     @enumeration_safe()
     def post(self, request: Request) -> Response:
         log_context = {"request_id": request.id}
-        print(request.data)
         serializer = self.serializer_class(data=request.data)
 
         invalid = self.validate_request_or_400(

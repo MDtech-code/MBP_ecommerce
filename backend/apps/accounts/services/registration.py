@@ -20,7 +20,8 @@ from apps.accounts.selectors.user_selectors import email_exists
 from apps.accounts.selectors.token_selectors import create_verification_token
 from apps.accounts.services._account_creation import create_account_relations
 from apps.accounts.validators import clean_email
-from apps.core.exceptions import DomainError,ConflictError
+from apps.core.error_codes import ErrorCode
+from apps.core.exceptions import DomainError, ConflictError
 from apps.common.utils.email_utils import mask_email
 
 
@@ -54,7 +55,10 @@ def register_user(
             #! Step 1: Create User
             try:
                 if email_exists(email):
-                    raise ConflictError("An account with this email already exists.")
+                    raise ConflictError(
+                        "An account with this email already exists.",
+                        code=ErrorCode.EMAIL_ALREADY_EXISTS,
+                    )
                 
                 user = User.objects.create_user(
                     email=email,
@@ -66,7 +70,10 @@ def register_user(
                     "Duplicate email race condition during registration",
                     extra=log_context,
                 )
-                raise ConflictError("An account with this email already exists.")
+                raise ConflictError(
+                    "An account with this email already exists.",
+                    code=ErrorCode.EMAIL_ALREADY_EXISTS,
+                )
 
             
 

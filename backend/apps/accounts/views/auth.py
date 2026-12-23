@@ -13,13 +13,15 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.core.api.views import BaseAPIView
+from apps.core.error_codes import ErrorCode
+from apps.core.exceptions import InternalServerError
 from apps.core.permissions import IsNotAuthenticated
 from apps.core.throttles import CustomAnonRateThrottle
 
 from apps.common.utils import mask_email,enumeration_safe
 from apps.accounts.utils import attach_refresh_cookie
 
-from apps.accounts.throttles import RegisterEmailRateThrottle
+from apps.accounts.throttles import RegisterEmailRateThrottle, LoginEmailRateThrottle
 from apps.accounts.utils import (
     REFRESH_COOKIE_NAME,
     set_email_cookie,
@@ -49,7 +51,7 @@ class RegisterView(BaseAPIView):
 
 
     permission_classes = [IsNotAuthenticated]
-    # throttle_classes = [CustomAnonRateThrottle,RegisterEmailRateThrottle]
+    throttle_classes = [CustomAnonRateThrottle, RegisterEmailRateThrottle]
     serializer_class = RegisterSerializer
     @enumeration_safe()
     def post(self, request: Request) -> Response:
@@ -97,9 +99,9 @@ class LoginView(BaseAPIView):
 
     Token delivery:
         Access token:  returned in response body (short-lived).
-        Refresh token: set in HttpOnly Secure SameSite=Lax cookie
-                       scoped to /api/accounts/token/refresh/
-                       — never accessible to JavaScript.
+        Refresh token: set in an HttpOnly Secure SameSite=Lax cookie
+                       scoped to /api/accounts/ so logout and refresh can use it;
+                       never accessible to JavaScript.
 
     Permissions:
         IsNotAuthenticated — already-authenticated users are blocked.
@@ -110,10 +112,11 @@ class LoginView(BaseAPIView):
     Errors:
         400 — Invalid credentials, inactive account, unverified email.
         403 — Already authenticated.
+        500 — Unexpected token/session infrastructure failure.
     """
 
     permission_classes = [IsNotAuthenticated]
-    #throttle_classes   = [CustomAnonRateThrottle, LoginEmailRateThrottle]
+    throttle_classes = [CustomAnonRateThrottle, LoginEmailRateThrottle]
     serializer_class = LoginSerializer
 
     def post(self, request: Request) -> Response:
@@ -244,6 +247,7 @@ class TokenRefreshView(BaseAPIView):
     Errors:
         400 — No cookie, token invalid, token expired, user deleted.
         429 — Per-IP rate limit (meta.rateLimit carries resetAt).
+        500 — Unexpected token validation or rotation failure.
     """
 
     permission_classes = [AllowAny]
@@ -263,12 +267,17 @@ class TokenRefreshView(BaseAPIView):
             message=_("Token refreshed successfully."),
         )
 
-        # If rotation happened — set new refresh cookie.
-        # If rotation disabled — cookie unchanged.
-        if result["rotation_enabled"] and result["new_refresh"]:
-            attach_refresh_cookie(response, result["new_refresh"], remember_me=result["remember_me"])
-        elif result["rotation_enabled"] and not result["new_refresh"]:
-            clear_auth_cookies(response)
+        # Rotation is an all-or-error service operation: never report success
+        # or clear the cookie if the service did not produce the replacement.
+        if result["rotation_enabled"]:
+            new_refresh = result["new_refresh"]
+            if new_refresh is None:
+                raise InternalServerError(
+                    "An unexpected error occurred. Please try again later.",
+                    code=ErrorCode.SERVER_ERROR,
+                    internal={"operation": "refresh_token_response"},
+                )
+            attach_refresh_cookie(response, new_refresh, remember_me=result["remember_me"])
 
         logger.info(
             "Token refreshed successfully",

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import logging
 
+from apps.common.utils.email_utils import mask_email
+
 logger = logging.getLogger(__name__)
 
 
@@ -49,5 +51,8 @@ def log_login_activity(
         # Never let activity logging break the login flow.
         logger.exception(
             "Failed to write login activity log",
-            extra={"email": email, "was_successful": was_successful},
+            extra={
+                "email": mask_email(email),
+                "was_successful": was_successful,
+            },
         )
