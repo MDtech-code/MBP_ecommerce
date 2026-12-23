@@ -2,22 +2,21 @@
 apps/core/api/error_maps.py
 ───────────────────────────
 Lookup tables and pure lookup functions that translate exceptions and HTTP
-status codes into ErrorCode families and human-readable messages.
+status codes into ErrorCode families and human-readable messages. Problem
+serialization and violation construction live in ``error_formatters.py``.
 
 
 RESPONSIBILITY
 ──────────────
 Data and pure lookups only. No logging, no Response objects, no side effects.
-Adding a new DRF or Django exception, or a new status code, changes only this file.
+Exception-family and status-code mappings have one source of truth here.
 
 
-DEPENDENCY DIRECTION
-────────────────────
-    apps.core.error_codes         (vocabulary: which codes exist)
-         ↑
-    apps.core.api.error_maps      (this file: which code each exception/status gets)
-         ↑
-    apps.core.api.exceptions      (handler: flow, logging, response building)
+DEPENDENCY DIRECTION (imports)
+──────────────────────────────
+    apps.core.error_codes → error_maps.py
+    error_maps.py → error_formatters.py
+    error_maps.py + error_formatters.py → exceptions.py
 """
 
 from __future__ import annotations
@@ -49,7 +48,9 @@ STATUS_TO_ERROR_CODE: Mapping[int, str] = MappingProxyType({
     422: ErrorCode.UNPROCESSABLE_ENTITY_ERROR,
     429: ErrorCode.RATE_LIMIT_EXCEEDED,
     500: ErrorCode.SERVER_ERROR,
+    502: ErrorCode.SERVER_ERROR,
     503: ErrorCode.SERVER_ERROR,
+    504: ErrorCode.SERVER_ERROR,
 })
 
 STATUS_TO_MESSAGE: Mapping[int, str] = MappingProxyType({
@@ -58,13 +59,15 @@ STATUS_TO_MESSAGE: Mapping[int, str] = MappingProxyType({
     403: "You do not have permission to perform this action.",
     404: "The requested resource was not found.",
     405: "Method not allowed.",
-    406: "The requested response format is not supported.",
+    406: "The requested response format is not acceptable.",
     409: "This action conflicts with the current state of the resource.",
-    415: "The request content type is not supported.",
+    415: "Unsupported media type.",
     422: "Invalid request data.",
     429: "Too many requests. Please slow down.",
     500: "An unexpected error occurred. Please try again later.",
+    502: "The upstream service returned an invalid response.",
     503: "The service is temporarily unavailable. Please try again shortly.",
+    504: "The upstream service timed out. Please try again shortly.",
 })
 
 DEFAULT_STATUS_MESSAGE = "Request failed."

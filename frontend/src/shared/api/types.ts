@@ -1,15 +1,13 @@
-// types.ts — TypeScript mirror of the backend response envelope.
-// Source of truth: apps/core/api/exceptions.py (errors) and
-// apps/core/api/mixins.py (success). Every endpoint speaks this shape.
+// types.ts — TypeScript mirror of the backend response envelope and the
+// frontend-facing normalized error shape.
 
 import type { ErrorCodeValue, NonFieldCategoryValue } from "./error-codes";
 
-// ─── Error side ──────────────────────────────────────────────────────────────
+// ─── Error wire shapes ────────────────────────────────────────────────────────
 
 export interface ApiFieldError {
   message: string;
   code: string;
-  // Backend lists extra messages here when DRF supplies more than one.
   details?: { message: string; code: string }[];
 }
 
@@ -20,10 +18,55 @@ export interface ApiNonFieldError {
   extra: Record<string, unknown> | null;
 }
 
+/** Legacy error object accepted during the backend transition. */
 export interface ApiErrors {
   code: ErrorCodeValue;
   fields: Record<string, ApiFieldError> | null;
   non_fields: ApiNonFieldError | null;
+}
+
+export interface ApiViolation {
+  source: { pointer: string } | null;
+  code: string;
+  message: string;
+}
+
+/** Problem-style error payload returned under the envelope's `errors` key. */
+export interface ApiProblem {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  instance?: string;
+  code: string;
+  violations: ApiViolation[];
+  extra: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
+export type ApiErrorPayload = ApiErrors | ApiProblem;
+
+// ─── Frontend-normalized error facade ────────────────────────────────────────
+
+export interface NormalizedFieldError {
+  message: string | null;
+  code: string | null;
+  details?: { message: string; code: string }[];
+}
+
+export interface NormalizedNonFieldError {
+  category: NonFieldCategoryValue | null;
+  message: string | null;
+  code: string | null;
+  extra: Record<string, unknown> | null;
+  details?: { message: string; code: string }[];
+}
+
+/** Legacy-shaped facade produced by normalizeError for current feature hooks. */
+export interface NormalizedApiErrors {
+  code: string;
+  fields: Record<string, NormalizedFieldError> | null;
+  non_fields: NormalizedNonFieldError | null;
 }
 
 // ─── Meta side ───────────────────────────────────────────────────────────────
@@ -59,11 +102,11 @@ export interface ApiEnvelope<T = unknown> {
   success: boolean;
   message: string | null;
   data: T | null;
-  errors: ApiErrors | null;
+  errors: ApiErrorPayload | null;
   meta: ApiMeta | null;
 }
 
-// ─── Frontend-normalized shapes (outputs of transformers.ts) ─────────────────
+// ─── Frontend-normalized response types (outputs of transformers.ts) ─────────
 
 export interface ExtractedResponse<T = unknown> {
   data: T | null;
@@ -73,7 +116,9 @@ export interface ExtractedResponse<T = unknown> {
 
 export interface NormalizedError {
   message: string;
-  errors: ApiErrors | null;
+  errors: NormalizedApiErrors | null;
+  /** Original problem payload, retained for consumers needing its full details. */
+  problem: ApiProblem | null;
   meta: ApiMeta | null;
   status: number | null;
   requestId: string | null;
