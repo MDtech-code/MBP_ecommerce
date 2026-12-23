@@ -1,12 +1,8 @@
-"""
-apps/core/exceptions.py
-───────────────────────
-Custom application exceptions and their public error-response defaults.
+"""Transport-independent application exceptions.
 
-BaseAppError provides shared state and envelope serialization. DomainError
-and InfrastructureError add status handling; concrete subclasses declare
-their own defaults.
-
+These exceptions carry domain status, public messages/codes, optional safe
+client extras, and internal diagnostic context. API wire serialization belongs
+to ``apps.core.api.error_formatters`` rather than to the exception classes.
 """
 
 from __future__ import annotations
@@ -38,14 +34,6 @@ class BaseAppError(Exception):
         self.client_extra = client_extra
         self.internal = internal
         self.notify = self.default_notify if notify is None else notify
-
-    def to_envelope(self) -> dict[str, Any]:
-        return {
-            "category": self.category,
-            "message": self.message,
-            "code": self.code,
-            "extra": self.client_extra,
-        }
 
 
 class DomainError(BaseAppError):

@@ -13,7 +13,6 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.core.api.views import BaseAPIView
-from apps.core.exceptions import DomainError
 from apps.core.permissions import IsNotAuthenticated
 from apps.core.throttles import CustomAnonRateThrottle
 
@@ -68,12 +67,10 @@ class RegisterView(BaseAPIView):
         if invalid is not None:
             return invalid
 
-        
 
-        try:
-            user = register_user(**serializer.validated_data)
-        except DomainError as exc:
-            return self.app_error_response(exc=exc)
+        # Let BaseAppError subclasses reach the configured global handler so
+        # status, problem formatting, logging, monitoring, and metadata use one path.
+        user = register_user(**serializer.validated_data)
 
         logger.info(
             "New user registered successfully",

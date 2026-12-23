@@ -1,0 +1,281 @@
+# apps/accounts/views/auth.py
+from __future__ import annotations
+
+import logging
+
+
+from django.utils.translation import gettext_lazy as _
+from django.contrib.auth.signals import user_logged_in, user_logged_out
+
+
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from apps.core.api.views import BaseAPIView
+from apps.core.exceptions import DomainError
+from apps.core.permissions import IsNotAuthenticated
+from apps.core.throttles import CustomAnonRateThrottle
+
+from apps.common.utils import mask_email,enumeration_safe
+from apps.accounts.utils import attach_refresh_cookie
+
+from apps.accounts.throttles import RegisterEmailRateThrottle
+from apps.accounts.utils import (
+    REFRESH_COOKIE_NAME,
+    set_email_cookie,
+    clear_auth_cookies,
+    
+)
+from apps.accounts.utils.ip_utils import get_client_ip, get_user_agent
+from apps.accounts.serializers import (
+    RegisterSerializer,
+    LoginSerializer,
+    UserSerializer,
+)
+from apps.accounts.services import (
+    register_user,
+    login_user,
+    logout_user,
+    refresh_access_token,
+)
+
+
+logger = logging.getLogger(__name__)
+
+
+#! ─── Register ──────────────────────────────────────────────────────────────────
+
+class RegisterView(BaseAPIView):
+
+
+    permission_classes = [IsNotAuthenticated]
+    # throttle_classes = [CustomAnonRateThrottle,RegisterEmailRateThrottle]
+    serializer_class = RegisterSerializer
+    @enumeration_safe()
+    def post(self, request: Request) -> Response:
+
+        log_context = {"request_id": request.id}
+        serializer = self.get_serializer(data=request.data)
+
+        invalid = self.validate_request_or_400(
+            serializer,
+            request=request,
+            logger=logger,
+            log_message="Registration validation failed",
+            message=_("Registration failed."),
+        )
+        if invalid is not None:
+            return invalid
+
+        
+
+        try:
+            user = register_user(**serializer.validated_data)
+        except DomainError as exc:
+            return self.app_error_response(exc=exc)
+
+        logger.info(
+            "New user registered successfully",
+            extra={**log_context, "user_id": user.id, "email": mask_email(user.email)},
+        )
+
+        response= self.created_response(
+            message=_(
+                "Account created successfully. "
+                "Please check your email to verify your account."
+            ),
+        )
+        set_email_cookie(response,user.email)
+        return response
+
+
+#! ─── Login ─────────────────────────────────────────────────────────────────────
+
+class LoginView(BaseAPIView):
+    """
+    POST /api/accounts/login/
+
+    Authenticate user and issue JWT tokens.
+
+    Token delivery:
+        Access token:  returned in response body (short-lived).
+        Refresh token: set in HttpOnly Secure SameSite=Lax cookie
+                       scoped to /api/accounts/token/refresh/
+                       — never accessible to JavaScript.
+
+    Permissions:
+        IsNotAuthenticated — already-authenticated users are blocked.
+
+    Success (200):
+        Returns access token + serialized user data.
+
+    Errors:
+        400 — Invalid credentials, inactive account, unverified email.
+        403 — Already authenticated.
+    """
+
+    permission_classes = [IsNotAuthenticated]
+    #throttle_classes   = [CustomAnonRateThrottle, LoginEmailRateThrottle]
+    serializer_class = LoginSerializer
+
+    def post(self, request: Request) -> Response:
+        log_context = {"request_id": request.id}
+
+        serializer = self.serializer_class(data=request.data)
+
+
+        invalid = self.validate_request_or_400(
+            serializer,
+            request=request,
+            logger=logger,
+            log_message="Login validation failed",
+            message=_("Invalid email or password."),
+        )
+        if invalid is not None:
+            return invalid
+
+        
+
+        # Extract IP and user agent here — view owns request object.
+        # Passed as plain strings to service — service stays transport-agnostic.
+        ip_address = get_client_ip(request)
+        user_agent = get_user_agent(request)
+
+        # Service raises DomainError for all failure conditions.
+        # Global exception handler converts to correct response.
+        result = login_user(
+            email=serializer.validated_data["email"],
+            password=serializer.validated_data["password"],
+            ip_address=ip_address,
+            user_agent=user_agent,
+            remember_me=serializer.validated_data.get("remember_me", False),
+        )
+
+        user = result["user"]
+
+        
+        user_logged_in.send(
+            sender=user.__class__,
+            request=request,
+            user=user,
+        )
+
+        logger.info(
+            "User logged in successfully",
+            extra={**log_context, "user_id": user.id},
+        )
+
+        response = self.success_response(
+            data={
+                "access": result["access"],
+                "user": UserSerializer(user).data,
+            },
+            message=_("Login successful."),
+        )
+
+        attach_refresh_cookie(response, result["refresh"], remember_me=result["remember_me"])   
+        return response
+
+
+#! ─── Logout ────────────────────────────────────────────────────────────────────
+
+class LogoutView(BaseAPIView):
+    """
+    POST /api/accounts/logout/
+
+    Blacklist the refresh token and clear the HttpOnly cookie.
+
+    Idempotent — always returns 200 regardless of cookie state.
+
+    Permissions:
+        IsAuthenticated — must be logged in to log out.
+
+    Success (200):
+        Cookie cleared, token blacklisted if present and valid.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        log_context = {"request_id": request.id, "user_id": request.user.id}
+
+        refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
+
+        # Service handles all token blacklist logic — never raises.
+        logout_user(
+            refresh_token=refresh_token,
+            user=request.user,
+        )
+
+        # Django auth signal — HTTP context signal, belongs in view.
+        user_logged_out.send(
+            sender=request.user.__class__,
+            request=request,
+            user=request.user,
+        )
+
+        logger.info(
+            "User logged out successfully",
+            extra=log_context,
+        )
+
+        response = self.success_response(
+            message=_("Logged out successfully."),
+        )
+        clear_auth_cookies(response)
+        return response
+
+
+#! ─── Token Refresh ─────────────────────────────────────────────────────────────
+class TokenRefreshView(BaseAPIView):
+    """
+    POST /api/accounts/token/refresh/
+
+    Issue a new access token using the refresh token from the HttpOnly cookie.
+
+    Rotation behaviour (controlled by SIMPLE_JWT.ROTATE_REFRESH_TOKENS):
+        Enabled:  old token blacklisted, new one set in cookie.
+        Disabled: same token remains valid until natural expiry.
+
+    Permissions:
+        AllowAny — auth state determined by cookie itself.
+
+    Success (200):
+        Returns new access token in response body.
+
+    Errors:
+        400 — No cookie, token invalid, token expired, user deleted.
+        429 — Per-IP rate limit (meta.rateLimit carries resetAt).
+    """
+
+    permission_classes = [AllowAny]
+    # throttle_classes   = [CustomAnonRateThrottle]
+
+    def post(self, request: Request) -> Response:
+        log_context = {"request_id": request.id}
+
+        refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
+
+        # Service raises DomainError for all invalid states.
+        # Global exception handler converts to correct response.
+        result = refresh_access_token(refresh_token=refresh_token)
+
+        response = self.success_response(
+            data={"access": result["access"]},
+            message=_("Token refreshed successfully."),
+        )
+
+        # If rotation happened — set new refresh cookie.
+        # If rotation disabled — cookie unchanged.
+        if result["rotation_enabled"] and result["new_refresh"]:
+            attach_refresh_cookie(response, result["new_refresh"], remember_me=result["remember_me"])
+        elif result["rotation_enabled"] and not result["new_refresh"]:
+            clear_auth_cookies(response)
+
+        logger.info(
+            "Token refreshed successfully",
+            extra=log_context,
+        )
+
+        return response

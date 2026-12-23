@@ -1,30 +1,32 @@
-"""
-apps/core/api/views.py
-─────────────────────────
-"""
+"""Shared API view helpers for the response envelope."""
 
 from __future__ import annotations
 
+from datetime import datetime, timezone as dt_timezone
 from typing import Any
 
 from rest_framework import status
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.core.exceptions import (  
+from apps.core.exceptions import (
     AuthenticationRequiredError,
     BaseAppError,
     NotFoundError,
     PermissionDeniedError,
 )
-from .exceptions import build_envelope_from_exception, _format_drf_errors
+from .error_formatters import (
+    format_app_error_problem,
+    format_general_problem,
+    format_validation_problem,
+)
 from .mixins import APIResponseMixin
-from datetime import datetime, timezone as dt_timezone
 
 
 class BaseAPIView(APIResponseMixin, GenericAPIView):
-    
+    """Base DRF view with the project's shared success/error response helpers."""
 
     permission_classes = [AllowAny]
 
@@ -38,7 +40,6 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
         status_code: int = status.HTTP_200_OK,
         meta: dict[str, Any] | None = None,
     ) -> Response:
-        
         return self.build_response(
             data=data,
             message=message,
@@ -46,15 +47,18 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
             meta=meta,
         )
 
-
-
-    def list_response(self,*,data: Any,message: str = "Request successful",meta: dict[str, Any] | None = None,) -> Response:
-
+    def list_response(
+        self,
+        *,
+        data: Any,
+        message: str = "Request successful",
+        meta: dict[str, Any] | None = None,
+    ) -> Response:
         if isinstance(data, dict):
             raise TypeError(
                 "list_response() received a dict — use success_response() for single resources."
             )
-    
+
         return self.success_response(
             data=list(data) if data is not None else [],
             message=message,
@@ -68,7 +72,6 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
         message: str = "Resource created successfully",
         meta: dict[str, Any] | None = None,
     ) -> Response:
-
         return self.build_response(
             data=data,
             message=message,
@@ -85,19 +88,38 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
         errors: Any = None,
         status_code: int = status.HTTP_400_BAD_REQUEST,
     ) -> Response:
-       
+        """Return validation violations, or one general violation if none supplied."""
+        request_id = getattr(self.request, "id", None)
+        if errors is None:
+            problem = format_general_problem(
+                status_code=status_code,
+                detail=message,
+                request_id=request_id,
+            )
+        else:
+            problem = format_validation_problem(
+                errors,
+                status_code=status_code,
+                detail=message,
+                request_id=request_id,
+            )
+
         return self.build_response(
             message=message,
-            errors=_format_drf_errors(errors, status_code) if errors is not None else None,
+            errors=problem,
             status_code=status_code,
         )
 
-
-    def validate_request_or_400(self,serializer,*,request,logger,log_message: str,message) -> Response | None:
-        """
-        Return None when the serializer is valid. Otherwise log a warning
-        (request id and errors) and return the standard 400 response.
-        """
+    def validate_request_or_400(
+        self,
+        serializer: Any,
+        *,
+        request: Request,
+        logger: Any,
+        log_message: str,
+        message: str,
+    ) -> Response | None:
+        """Return None for valid input; otherwise log and return normalized 400."""
         if serializer.is_valid():
             return None
 
@@ -112,22 +134,26 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
         )
 
     def app_error_response(self, *, exc: BaseAppError) -> Response:
-        
+        """Return a normalized application error for intentional local catches."""
+        request_id = getattr(self.request, "id", None)
         return self.build_response(
             message=exc.message,
-            errors=build_envelope_from_exception(exc),
+            errors=format_app_error_problem(exc, request_id=request_id),
             status_code=exc.status_code,
         )
 
     def not_found_response(
-        self, *, message: str = "The requested resource was not found."
+        self,
+        *,
+        message: str = "The requested resource was not found.",
     ) -> Response:
         return self.app_error_response(exc=NotFoundError(message))
 
     def unauthorized_response(
-        self, *, message: str = "Authentication required."
+        self,
+        *,
+        message: str = "Authentication required.",
     ) -> Response:
-
         return self.app_error_response(exc=AuthenticationRequiredError(message))
 
     def forbidden_response(
@@ -135,20 +161,18 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
         *,
         message: str = "You do not have permission to perform this action.",
     ) -> Response:
-        
         return self.app_error_response(exc=PermissionDeniedError(message))
 
     # ── Payload hook ──────────────────────────────────────────────────────────
 
     def transform_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """
-        Inject request_id into every response's meta .       
-        """
+        """Add request correlation and available rate-limit metadata."""
         request_id = getattr(self.request, "id", None)
         if request_id:
             if payload.get("meta") is None:
                 payload["meta"] = {}
             payload["meta"]["request_id"] = request_id
+
         rate_info = getattr(self.request, "_rate_limit_info", None)
         if rate_info:
             if payload.get("meta") is None:
@@ -156,6 +180,8 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
             payload["meta"]["rateLimit"] = {
                 "limit": rate_info["limit"],
                 "remaining": rate_info["remaining"],
-                "resetAt": datetime.fromtimestamp(rate_info["reset_at"], tz=dt_timezone.utc).isoformat(),
+                "resetAt": datetime.fromtimestamp(
+                    rate_info["reset_at"], tz=dt_timezone.utc
+                ).isoformat(),
             }
         return payload
