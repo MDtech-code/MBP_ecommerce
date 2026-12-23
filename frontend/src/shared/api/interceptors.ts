@@ -60,9 +60,26 @@ export const setupInterceptors = (): void => {
       // runtime behavior unchanged.
       const originalRequest = error.config!
       const status = error.response?.status
-      const errorCode = (
-        error.response?.data as { errors?: { code?: string } } | undefined
-      )?.errors?.code
+      const wireErrors = (
+        error.response?.data as {
+          errors?: {
+            code?: unknown;
+            fields?: Record<string, { code?: unknown }> | null;
+            non_fields?: { code?: unknown } | null;
+            violations?: Array<{ code?: unknown }> | null;
+          } | null;
+        } | undefined
+      )?.errors;
+      const violations = Array.isArray(wireErrors?.violations)
+        ? wireErrors.violations
+        : [];
+      const errorCodes = [
+        wireErrors?.code,
+        wireErrors?.non_fields?.code,
+        ...Object.values(wireErrors?.fields ?? {}).map((fieldError) => fieldError?.code),
+        ...violations.map((violation) => violation?.code),
+      ];
+      const isInvalidCredentials = errorCodes.includes(ErrorCode.INVALID_CREDENTIALS);
       if (error.code === "ECONNABORTED") {
         console.warn(
           "[Interceptor] Request timed out:",
@@ -79,7 +96,7 @@ export const setupInterceptors = (): void => {
         status === 401 &&
         !originalRequest._retry &&
         !originalRequest.url?.includes(REFRESH_TOKEN_PATH) &&
-        errorCode !== ErrorCode.INVALID_CREDENTIALS
+        !isInvalidCredentials
       ) {
         if (isRefreshing) {
           console.log(
