@@ -111,7 +111,6 @@ def status_to_message(status_code: int) -> str:
 
 
 def resolve_error_family(exc: Exception, status_code: int) -> str:
-   
     for cls in type(exc).__mro__:
         family = ERROR_FAMILY_BY_CLASS.get(cls)
         if family is not None:
