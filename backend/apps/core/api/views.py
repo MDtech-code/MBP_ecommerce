@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone as dt_timezone
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from rest_framework import status
@@ -11,6 +11,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from .response_metadata import build_rate_limit_meta
 from apps.core.exceptions import (
     AuthenticationRequiredError,
     BaseAppError,
@@ -50,20 +51,28 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
     def list_response(
         self,
         *,
-        data: Any,
+        data: Iterable[Any] | None,
         message: str = "Request successful",
         meta: dict[str, Any] | None = None,
     ) -> Response:
-        if isinstance(data, dict):
+        if data is None:
+            items: list[Any] = []
+        elif isinstance(data, Mapping):
             raise TypeError(
-                "list_response() received a dict — use success_response() for single resources."
+                "list_response() received a mapping; use success_response() for single resources."
+            )
+        elif isinstance(data, (str, bytes, bytearray)):
+            raise TypeError(
+                "list_response() received a string; pass a list of items instead."
+            )
+        elif isinstance(data, Iterable):
+            items = list(data)
+        else:
+            raise TypeError(
+                f"list_response() expects an iterable, got {type(data).__name__}."
             )
 
-        return self.success_response(
-            data=list(data) if data is not None else [],
-            message=message,
-            meta=meta,
-        )
+        return self.success_response(data=items, message=message, meta=meta)
 
     def created_response(
         self,
@@ -173,15 +182,9 @@ class BaseAPIView(APIResponseMixin, GenericAPIView):
                 payload["meta"] = {}
             payload["meta"]["request_id"] = request_id
 
-        rate_info = getattr(self.request, "_rate_limit_info", None)
-        if rate_info:
+        rate_limit = build_rate_limit_meta(self.request)
+        if rate_limit is not None:
             if payload.get("meta") is None:
                 payload["meta"] = {}
-            payload["meta"]["rateLimit"] = {
-                "limit": rate_info["limit"],
-                "remaining": rate_info["remaining"],
-                "resetAt": datetime.fromtimestamp(
-                    rate_info["reset_at"], tz=dt_timezone.utc
-                ).isoformat(),
-            }
+            payload["meta"]["rateLimit"] = rate_limit
         return payload

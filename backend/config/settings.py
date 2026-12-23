@@ -15,11 +15,13 @@ from .logging import LOGGING, LOGGING_CONFIG
 SECRET_KEY = env('SECRET_KEY')
 DEBUG = env.bool('DEBUG',default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost"])
-CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
-CORS_ALLOW_CREDENTIALS=env.bool('CORS_ALLOW_CREDENTIALS',default=False)
-CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
-CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE',default=False)
 SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE',default=False)
+#! ─── CSRF ─────────────────────────────────────────────
+CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE',default=False)
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+#! ─── CORS ─────────────────────────────────────────────
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=['https://localhost:5173'])
+CORS_ALLOW_CREDENTIALS=env.bool('CORS_ALLOW_CREDENTIALS',default=False)
 
 
 
@@ -207,10 +209,7 @@ GRAPHENE = {
     "SCHEMA": "config.schema.schema"
 }
 
-#! ─── CORS ─────────────────────────────────────────────
-CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
-    'https://localhost:5173',   
-])
+
 
 #! ─── JWT ──────────────────────────────────────────────
 from datetime import timedelta

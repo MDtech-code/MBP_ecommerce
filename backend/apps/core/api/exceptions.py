@@ -8,7 +8,6 @@ preserving DRF headers, and building the shared outer response envelope.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone as dt_timezone
 from typing import Any, Callable
 
 from rest_framework.exceptions import ValidationError
@@ -17,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 from apps.core.exceptions import BaseAppError
+from .response_metadata import build_rate_limit_meta
 from .error_formatters import (
     exception_summary,
     format_app_error_problem,
@@ -112,17 +112,9 @@ def _build_response(
     """Build the unchanged outer envelope around the normalized problem."""
     meta: dict[str, Any] = {"request_id": request_id}
 
-    # Pass the request for every exception path so metadata does not depend on
-    # whether the raised exception was application-defined or DRF-native.
-    rate_info = getattr(request, "_rate_limit_info", None) if request else None
-    if rate_info:
-        meta["rateLimit"] = {
-            "limit": rate_info["limit"],
-            "remaining": rate_info["remaining"],
-            "resetAt": datetime.fromtimestamp(
-                rate_info["reset_at"], tz=dt_timezone.utc
-            ).isoformat(),
-        }
+    rate_limit = build_rate_limit_meta(request)
+    if rate_limit is not None:
+        meta["rateLimit"] = rate_limit
 
     response = Response(
         {
