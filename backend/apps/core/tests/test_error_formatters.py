@@ -21,8 +21,8 @@ from apps.core.api.error_formatters import (
     format_general_problem,
     format_unhandled_problem,
     format_validation_problem,
-    resolve_error_family,
 )
+from apps.core.api.error_maps import resolve_error_family
 from apps.core.api.exceptions import custom_exception_handler
 from apps.core.api.views import BaseAPIView
 from apps.core.error_codes import ErrorCode

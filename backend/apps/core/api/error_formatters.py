@@ -11,14 +11,12 @@ from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
-from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
-from django.http import Http404
-from rest_framework import exceptions as drf_exceptions
 from rest_framework.exceptions import ErrorDetail, ValidationError
 from rest_framework.settings import api_settings
 
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import BaseAppError
+from .error_maps import status_to_error_code, status_to_message
 
 
 # The domain is already used by the project for its public support address.
@@ -52,82 +50,6 @@ _PROBLEM_TYPES: dict[str, tuple[str, str]] = {
     "bad_gateway_error": ("upstream-error", "Upstream service error"),
     "gateway_timeout_error": ("upstream-timeout", "Upstream service timed out"),
 }
-
-_DRF_ERROR_FAMILIES: dict[type[Exception], str] = {
-    drf_exceptions.ValidationError: ErrorCode.VALIDATION_ERROR,
-    drf_exceptions.ParseError: ErrorCode.PARSE_ERROR,
-    drf_exceptions.NotAuthenticated: ErrorCode.AUTHENTICATION_ERROR,
-    drf_exceptions.AuthenticationFailed: ErrorCode.AUTHENTICATION_ERROR,
-    drf_exceptions.PermissionDenied: ErrorCode.PERMISSION_ERROR,
-    drf_exceptions.NotFound: ErrorCode.NOT_FOUND,
-    drf_exceptions.MethodNotAllowed: ErrorCode.METHOD_NOT_ALLOWED,
-    drf_exceptions.NotAcceptable: ErrorCode.NOT_ACCEPTABLE,
-    drf_exceptions.UnsupportedMediaType: ErrorCode.UNSUPPORTED_MEDIA_TYPE,
-    drf_exceptions.Throttled: ErrorCode.RATE_LIMIT_EXCEEDED,
-}
-
-_DJANGO_ERROR_FAMILIES: dict[type[Exception], str] = {
-    Http404: ErrorCode.NOT_FOUND,
-    DjangoPermissionDenied: ErrorCode.PERMISSION_ERROR,
-}
-
-_ERROR_FAMILY_BY_CLASS: dict[type[Exception], str] = {
-    **_DRF_ERROR_FAMILIES,
-    **_DJANGO_ERROR_FAMILIES,
-}
-
-_STATUS_ERROR_CODES: dict[int, str] = {
-    400: ErrorCode.BAD_REQUEST,
-    401: ErrorCode.AUTHENTICATION_ERROR,
-    403: ErrorCode.PERMISSION_ERROR,
-    404: ErrorCode.NOT_FOUND,
-    405: ErrorCode.METHOD_NOT_ALLOWED,
-    406: ErrorCode.NOT_ACCEPTABLE,
-    409: ErrorCode.CONFLICT_ERROR,
-    415: ErrorCode.UNSUPPORTED_MEDIA_TYPE,
-    422: ErrorCode.UNPROCESSABLE_ENTITY_ERROR,
-    429: ErrorCode.RATE_LIMIT_EXCEEDED,
-    500: ErrorCode.SERVER_ERROR,
-    502: ErrorCode.SERVER_ERROR,
-    503: ErrorCode.SERVER_ERROR,
-    504: ErrorCode.SERVER_ERROR,
-}
-
-_STATUS_MESSAGES: dict[int, str] = {
-    400: "Invalid request data.",
-    401: "Authentication required.",
-    403: "You do not have permission to perform this action.",
-    404: "The requested resource was not found.",
-    405: "Method not allowed.",
-    406: "The requested response format is not acceptable.",
-    409: "This action conflicts with the current state of the resource.",
-    415: "Unsupported media type.",
-    422: "Invalid request data.",
-    429: "Too many requests. Please slow down.",
-    500: "An unexpected error occurred. Please try again later.",
-    502: "The upstream service returned an invalid response.",
-    503: "The service is temporarily unavailable. Please try again shortly.",
-    504: "The upstream service timed out. Please try again shortly.",
-}
-
-
-def status_to_error_code(status_code: int) -> str:
-    """Return the public family code used when exception identity is unknown."""
-    return _STATUS_ERROR_CODES.get(status_code, ErrorCode.SERVER_ERROR)
-
-
-def status_to_message(status_code: int) -> str:
-    """Return a safe, stable summary for an HTTP status."""
-    return _STATUS_MESSAGES.get(status_code, "Request failed.")
-
-
-def resolve_error_family(exc: Exception, status_code: int) -> str:
-    """Resolve a DRF/Django exception family by class, then by HTTP status."""
-    for cls in type(exc).__mro__:
-        family = _ERROR_FAMILY_BY_CLASS.get(cls)
-        if family is not None:
-            return family
-    return status_to_error_code(status_code)
 
 
 def app_error_family(exc: BaseAppError) -> str:
