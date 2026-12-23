@@ -73,10 +73,9 @@ class BaseAuthStrategy(ABC):
 
         if response.status_code != 200:
             logger.warning(
-                "%s rejected request: status=%s body=%s",
+                "%s rejected request: status=%s",
                 provider,
                 response.status_code,
-                response.text[:200],
             )
             raise DomainError(
                 invalid_status_message,

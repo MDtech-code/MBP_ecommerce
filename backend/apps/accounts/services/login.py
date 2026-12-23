@@ -5,12 +5,12 @@ import logging
 from typing import Any
 
 from django.contrib.auth import authenticate
-from datetime import timedelta
 
 
 from ._auth_session import issue_auth_session
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import DomainError, InternalServerError
+from apps.common.utils.email_utils import mask_email
 
 from apps.accounts.helpers import log_login_activity,assert_user_is_active
 
@@ -75,6 +75,7 @@ def login_user(
         DomainError: Email not verified (400).
         InternalServerError: Unexpected failure while issuing the token session (500).
     """
+    masked_email = mask_email(email)
 
     def _record_attempt(*, was_successful: bool, user=None, failure_reason: str = "") -> None:
         log_login_activity(
@@ -96,7 +97,7 @@ def login_user(
         )
         logger.warning(
             "Login failed — invalid credentials",
-            extra={"email": email, "ip_address": ip_address},
+            extra={"email": masked_email, "ip_address": ip_address},
         )
         raise DomainError(
             "Invalid email or password.",
@@ -115,7 +116,7 @@ def login_user(
         )
         logger.warning(
             "Login failed — account inactive",
-            extra={"user_id": user.id, "email": email},
+            extra={"user_id": user.id, "email": masked_email},
         )
         raise
 
@@ -128,7 +129,7 @@ def login_user(
         )
         logger.warning(
             "Login failed — email not verified",
-            extra={"user_id": user.id, "email": email},
+            extra={"user_id": user.id, "email": masked_email},
         )
         raise DomainError(
             "Please verify your email address before logging in.",
@@ -156,7 +157,7 @@ def login_user(
 
     logger.info(
         "User logged in successfully",
-        extra={"user_id": user.id, "email": email},
+        extra={"user_id": user.id, "email": masked_email},
     )
 
     return  session

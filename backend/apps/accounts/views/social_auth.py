@@ -1,15 +1,14 @@
 # apps/accounts/views/social_auth.py
 #
 # Reviewed social-auth view: SocialAuthView (Google / Facebook via registry).
-# Moved verbatim from the old apps/accounts/views.py — dead code, comments
-# and print statements are intentionally left untouched.
+# Kept as a dedicated entrypoint so the provider workflow uses the shared
+# response envelope and provider-specific error mapping.
 from __future__ import annotations
 
 import logging
 
 from django.utils.translation import gettext_lazy as _
 
-from rest_framework import status
 from rest_framework.request import Request
 from apps.core.throttles import CustomAnonRateThrottle
 
@@ -19,7 +18,6 @@ from apps.core.permissions import IsNotAuthenticated
 
 from apps.accounts.auth_strategies.registry import auth_strategy_registry
 from apps.accounts.services.social_auth import create_social_auth_session
-from apps.accounts.utils.cookie_utils import set_refresh_cookie
 from apps.accounts.utils import attach_refresh_cookie
 from apps.accounts.helpers import log_login_activity
 from apps.accounts.utils.ip_utils import get_client_ip, get_user_agent

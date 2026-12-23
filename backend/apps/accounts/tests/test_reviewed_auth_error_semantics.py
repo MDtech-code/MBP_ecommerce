@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+from hashlib import sha256
 from importlib import import_module
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 import requests
 from django.db import IntegrityError
 from rest_framework.test import APIRequestFactory
 
+from apps.common.utils.email_utils import mask_email
 from apps.accounts.auth_strategies.base import BaseAuthStrategy
 from apps.accounts.serializers.social_auth import SocialAuthSerializer
+from apps.accounts.throttles import RegisterEmailRateThrottle
 from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import (
     BadGatewayError,
@@ -30,6 +33,7 @@ registration_service = import_module("apps.accounts.services.registration")
 token_refresh_service = import_module("apps.accounts.services.token_refresh")
 auth_views = import_module("apps.accounts.views.auth")
 social_base = import_module("apps.accounts.auth_strategies.base")
+social_service = import_module("apps.accounts.services.social_auth")
 
 
 class _StubAuthStrategy(BaseAuthStrategy):
@@ -73,6 +77,38 @@ def test_login_token_issuance_failure_is_an_internal_server_error(monkeypatch):
         "user_id": 42,
     }
     assert isinstance(caught.value.__cause__, RuntimeError)
+
+
+@pytest.mark.unit
+def test_email_masking_fails_closed_for_malformed_addresses():
+    assert mask_email("person@example.com") == "p***@example.com"
+    assert mask_email("not-an-email") == "[REDACTED]"
+    assert mask_email("@example.com") == "[REDACTED]"
+
+
+@pytest.mark.unit
+def test_account_email_throttle_normalizes_email_for_cache_key():
+    throttle = RegisterEmailRateThrottle()
+    normalized_email = "person@example.com"
+    expected = throttle.cache_format % {
+        "scope": "register_email",
+        "ident": sha256(normalized_email.encode("utf-8")).hexdigest(),
+    }
+
+    cache_key = throttle.get_cache_key(
+        SimpleNamespace(data={"email": " PERSON@Example.com "}),
+        None,
+    )
+    assert cache_key == expected
+    assert normalized_email not in cache_key
+
+
+@pytest.mark.unit
+def test_account_email_throttle_skips_unusable_request_data():
+    throttle = RegisterEmailRateThrottle()
+
+    assert throttle.get_cache_key(SimpleNamespace(data=["not", "a", "mapping"]), None) is None
+    assert throttle.get_cache_key(SimpleNamespace(data={"email": ["unexpected"]}), None) is None
 
 
 @pytest.mark.unit
@@ -187,11 +223,55 @@ def test_refresh_view_does_not_return_success_without_rotated_cookie(monkeypatch
         {},
         format="json",
     )
+    request.id = "test-refresh-request"
     response = auth_views.TokenRefreshView.as_view()(request)
 
     assert response.status_code == 500
     assert response.data["errors"]["status"] == 500
     assert response.data["errors"]["violations"][0]["code"] == ErrorCode.SERVER_ERROR
+
+
+@pytest.mark.unit
+def test_social_avatar_rejects_untrusted_url_before_fetch(monkeypatch):
+    fetch = Mock()
+    monkeypatch.setattr(social_service.requests, "get", fetch)
+    user_profile = SimpleNamespace(user_id=7, avatar=Mock())
+
+    assert not social_service._sync_provider_avatar(
+        user_profile=user_profile,
+        avatar_url="http://127.0.0.1/latest/meta-data/",
+    )
+
+    fetch.assert_not_called()
+    user_profile.avatar.save.assert_not_called()
+
+
+@pytest.mark.unit
+def test_social_avatar_malformed_content_length_is_nonfatal(monkeypatch):
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.status_code = 200
+    response.headers = {
+        "Content-Type": "image/jpeg",
+        "Content-Length": "not-a-number",
+    }
+    fetch = Mock(return_value=response)
+    monkeypatch.setattr(social_service.requests, "get", fetch)
+    user_profile = SimpleNamespace(user_id=7, avatar=Mock())
+
+    assert not social_service._sync_provider_avatar(
+        user_profile=user_profile,
+        avatar_url="https://lh3.googleusercontent.com/avatar.jpg",
+    )
+
+    fetch.assert_called_once_with(
+        "https://lh3.googleusercontent.com/avatar.jpg",
+        timeout=10,
+        stream=True,
+        allow_redirects=False,
+    )
+    response.__exit__.assert_called_once()
+    user_profile.avatar.save.assert_not_called()
 
 
 @pytest.mark.unit

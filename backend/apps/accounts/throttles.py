@@ -1,4 +1,7 @@
 # apps/accounts/throttles.py
+from collections.abc import Mapping
+from hashlib import sha256
+
 from rest_framework.throttling import SimpleRateThrottle
 
 from apps.core.throttles import RateLimitInfoMixin
@@ -27,10 +30,22 @@ class EmailRateThrottleBase(RateLimitInfoMixin, SimpleRateThrottle):
     scope: str  # policy contract: every subclass must declare its scope
 
     def get_cache_key(self, request, view):
-        email = clean_email(request.data.get("email") or "")
+        request_data = request.data
+        if not isinstance(request_data, Mapping):
+            return None
+
+        raw_email = request_data.get("email")
+        if not isinstance(raw_email, str):
+            return None
+
+        email = clean_email(raw_email)
         if not email:
             return None
-        return self.cache_format % {"scope": self.scope, "ident": email}
+
+        # Keep the canonical address out of cache keys while preserving a
+        # stable per-email identifier for throttling.
+        email_ident = sha256(email.encode("utf-8")).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": email_ident}
 
 
 class RegisterEmailRateThrottle(EmailRateThrottleBase):

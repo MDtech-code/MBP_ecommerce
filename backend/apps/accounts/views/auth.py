@@ -21,7 +21,7 @@ from apps.core.throttles import CustomAnonRateThrottle
 from apps.common.utils import mask_email,enumeration_safe
 from apps.accounts.utils import attach_refresh_cookie
 
-from apps.accounts.throttles import RegisterEmailRateThrottle
+from apps.accounts.throttles import RegisterEmailRateThrottle, LoginEmailRateThrottle
 from apps.accounts.utils import (
     REFRESH_COOKIE_NAME,
     set_email_cookie,
@@ -51,7 +51,7 @@ class RegisterView(BaseAPIView):
 
 
     permission_classes = [IsNotAuthenticated]
-    # throttle_classes = [CustomAnonRateThrottle,RegisterEmailRateThrottle]
+    throttle_classes = [CustomAnonRateThrottle, RegisterEmailRateThrottle]
     serializer_class = RegisterSerializer
     @enumeration_safe()
     def post(self, request: Request) -> Response:
@@ -99,9 +99,9 @@ class LoginView(BaseAPIView):
 
     Token delivery:
         Access token:  returned in response body (short-lived).
-        Refresh token: set in HttpOnly Secure SameSite=Lax cookie
-                       scoped to /api/accounts/token/refresh/
-                       — never accessible to JavaScript.
+        Refresh token: set in an HttpOnly Secure SameSite=Lax cookie
+                       scoped to /api/accounts/ so logout and refresh can use it;
+                       never accessible to JavaScript.
 
     Permissions:
         IsNotAuthenticated — already-authenticated users are blocked.
@@ -116,7 +116,7 @@ class LoginView(BaseAPIView):
     """
 
     permission_classes = [IsNotAuthenticated]
-    #throttle_classes   = [CustomAnonRateThrottle, LoginEmailRateThrottle]
+    throttle_classes = [CustomAnonRateThrottle, LoginEmailRateThrottle]
     serializer_class = LoginSerializer
 
     def post(self, request: Request) -> Response:
