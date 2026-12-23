@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from ._auth_session import issue_auth_session
 from apps.core.error_codes import ErrorCode
-from apps.core.exceptions import DomainError
+from apps.core.exceptions import DomainError, InternalServerError
 
 from apps.accounts.helpers import log_login_activity,assert_user_is_active
 
@@ -73,7 +73,7 @@ def login_user(
         DomainError: Invalid credentials (400).
         DomainError: Account inactive (400).
         DomainError: Email not verified (400).
-        DomainError: Token generation failed (400).
+        InternalServerError: Unexpected failure while issuing the token session (500).
     """
 
     def _record_attempt(*, was_successful: bool, user=None, failure_reason: str = "") -> None:
@@ -145,16 +145,14 @@ def login_user(
     # ── Step 5: Generate JWT tokens ────────────────────────────────────────────
     try:
         session = issue_auth_session(user=user,remember_me=remember_me)
-    except Exception:
-        logger.exception(
-            "Failed to generate JWT token during login",
-            extra={"user_id": user.id},
-        )
-        raise DomainError(
+    except Exception as exc:
+        # Token issuance is an infrastructure failure, not a client/domain error.
+        # Let the global handler log, monitor, and format this as an HTTP 500.
+        raise InternalServerError(
             "An unexpected error occurred. Please try again later.",
             code=ErrorCode.SERVER_ERROR,
-            status_code=400,
-        )
+            internal={"operation": "issue_auth_session", "user_id": user.id},
+        ) from exc
 
     logger.info(
         "User logged in successfully",

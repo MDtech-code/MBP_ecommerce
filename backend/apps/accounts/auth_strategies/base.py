@@ -8,7 +8,12 @@ from dataclasses import dataclass, field
 import requests
 
 from apps.core.error_codes import ErrorCode
-from apps.core.exceptions import DomainError
+from apps.core.exceptions import (
+    BadGatewayError,
+    DomainError,
+    GatewayTimeoutError,
+    InfrastructureError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,19 +48,27 @@ class BaseAuthStrategy(ABC):
     ) -> dict:
         try:
             response = requests.get(url, params=params, headers=headers, timeout=timeout)
-        except requests.Timeout:
-            logger.warning("%s request timeout: url=%s", provider, url)
-            raise DomainError(
+        except requests.Timeout as exc:
+            raise GatewayTimeoutError(
                 unreachable_message,
                 code=ErrorCode.AUTH_PROVIDER_UNREACHABLE,
-                status_code=400,
-            )
-        except requests.RequestException:
-            logger.exception("%s network failure: url=%s", provider, url)
-            raise DomainError(
+                internal={"provider": provider},
+            ) from exc
+        except requests.RequestException as exc:
+            raise InfrastructureError(
                 unreachable_message,
                 code=ErrorCode.AUTH_PROVIDER_UNREACHABLE,
-                status_code=400,
+                internal={"provider": provider, "failure": type(exc).__name__},
+            ) from exc
+
+        if response.status_code >= 500 or response.status_code == 429:
+            raise BadGatewayError(
+                f"{provider.title()} authentication is temporarily unavailable. Please try again.",
+                code=ErrorCode.AUTH_PROVIDER_UNREACHABLE,
+                internal={
+                    "provider": provider,
+                    "upstream_status": response.status_code,
+                },
             )
 
         if response.status_code != 200:
@@ -71,7 +84,17 @@ class BaseAuthStrategy(ABC):
                 status_code=400,
             )
 
-        return response.json()
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise BadGatewayError(
+                f"{provider.title()} authentication returned an invalid response. Please try again.",
+                code=ErrorCode.AUTH_PROVIDER_UNREACHABLE,
+                internal={
+                    "provider": provider,
+                    "upstream_status": response.status_code,
+                },
+            ) from exc
 
     @abstractmethod
     def authenticate(self, token: str) -> SocialUserData:

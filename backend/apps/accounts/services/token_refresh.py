@@ -9,9 +9,10 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from django.conf import settings
+from django.db import transaction
 
 from apps.core.error_codes import ErrorCode
-from apps.core.exceptions import DomainError
+from apps.core.exceptions import DomainError, InternalServerError
 from apps.accounts.utils import is_remember_me,apply_session_class
 from apps.accounts.selectors.user_selectors import get_user_by_id
 
@@ -42,6 +43,7 @@ def refresh_access_token(*, refresh_token: str | None) -> dict[str, Any]:
         DomainError: No token provided (400).
         DomainError: Token invalid or expired (400).
         DomainError: User not found for token claim (400).
+        InternalServerError: Unexpected token validation or rotation failure (500).
     """
     log_context = {}
 
@@ -68,13 +70,12 @@ def refresh_access_token(*, refresh_token: str | None) -> dict[str, Any]:
             code=ErrorCode.TOKEN_EXPIRED,
             status_code=400,
         )
-    except Exception:
-        logger.exception("Unexpected error during token validation on refresh")
-        raise DomainError(
+    except Exception as exc:
+        raise InternalServerError(
             "An unexpected error occurred. Please try again later.",
             code=ErrorCode.SERVER_ERROR,
-            status_code=400,
-        )
+            internal={"operation": "refresh_token_validation"},
+        ) from exc
 
     # ── Token rotation (optional) ──────────────────────────────────────────────
     rotation_enabled = settings.SIMPLE_JWT.get("ROTATE_REFRESH_TOKENS", False)
@@ -99,13 +100,17 @@ def refresh_access_token(*, refresh_token: str | None) -> dict[str, Any]:
                     status_code=400,
                 )
 
-            token.blacklist()
-            new_refresh = RefreshToken.for_user(user)
+            # Create/persist the replacement before consuming the old token,
+            # in one transaction. A failed rotation must leave the old token
+            # usable rather than strand the client without either token.
+            with transaction.atomic():
+                new_refresh = RefreshToken.for_user(user)
 
-            # Preserve the session class: a remember-me login rotates into
-            # another 7-day token (claim re-applied); a normal login stays
-            # at the settings default (1 day).
-            apply_session_class(new_refresh, remember_me=is_remember_me(token))
+                # Preserve the session class: a remember-me login rotates into
+                # another 7-day token (claim re-applied); a normal login stays
+                # at the settings default (1 day).
+                apply_session_class(new_refresh, remember_me=is_remember_me(token))
+                token.blacklist()
 
             logger.info(
                 "Refresh token rotated successfully",
@@ -115,14 +120,18 @@ def refresh_access_token(*, refresh_token: str | None) -> dict[str, Any]:
         except DomainError:
             raise
 
-        except Exception:
-            # Rotation failed but new access token was already generated.
-            # Client can continue until next refresh cycle.
-            # Log for investigation — do not fail the request.
-            logger.exception(
-                "Unexpected error during refresh token rotation",
-                extra=log_context,
-            )
+        except Exception as exc:
+            # A successful access-token calculation is not enough to report
+            # rotation success: the refresh-cookie contract must remain atomic
+            # from the client's perspective.
+            raise InternalServerError(
+                "An unexpected error occurred. Please try again later.",
+                code=ErrorCode.SERVER_ERROR,
+                internal={
+                    "operation": "refresh_token_rotation",
+                    **log_context,
+                },
+            ) from exc
 
     return {
         "access": new_access,

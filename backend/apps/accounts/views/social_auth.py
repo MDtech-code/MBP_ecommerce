@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from rest_framework import status
 from rest_framework.request import Request
-from rest_framework.throttling import AnonRateThrottle
+from apps.core.throttles import CustomAnonRateThrottle
 
 
 from apps.core.api.views import BaseAPIView
@@ -56,10 +56,11 @@ class SocialAuthView(BaseAPIView):
     Errors:
         400 — Missing fields, invalid token, unsupported provider,
               email not provided by Facebook, account inactive.
+        502/503/504 — Authentication provider failure or timeout.
     """
 
     permission_classes = [IsNotAuthenticated]
-    throttle_classes   = [AnonRateThrottle]
+    throttle_classes   = [CustomAnonRateThrottle]
     serializer_class   = SocialAuthSerializer
 
     def post(self, request: Request):
