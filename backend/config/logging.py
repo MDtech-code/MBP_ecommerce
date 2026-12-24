@@ -1,10 +1,4 @@
-"""Django logging configuration.
-
-Console logging is always enabled. File logging is opt-in through LOG_TO_FILE
-and is intended only for a single-process local development run. Standard
-library rotation is not safe for multiple processes sharing the same files;
-use console collection or a multi-process-safe handler in web/Celery deployments.
-"""
+"""Django logging configuration"""
 from __future__ import annotations
 
 import logging
