@@ -1,25 +1,102 @@
 # apps/accounts/models/auth/user.py
-#
-# Reviewed model: User (custom auth user, email as USERNAME_FIELD).
-# Moved verbatim from the old apps/accounts/models.py.
+
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from django.db import models
 
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
+from django.contrib.auth.base_user import BaseUserManager
+
+from django.core.exceptions import ValidationError
 
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.accounts.validators import clean_email,clean_full_name
 from apps.common.choices.role import Role
+from apps.core.field_messages import FieldMessage
 
-from ...managers import UserManager
+
 
 
 logger = logging.getLogger(__name__)
 
+
+
+
+class UserManager(BaseUserManager):
+    """Custom manager for ``User`` using email as the login identifier."""
+    
+    def create_user(
+        self,
+        email: str,
+        full_name: str,
+        password: str | None = None,
+        **extra_fields: Any,
+    ) -> "User":
+
+        normalized_email = clean_email(self.normalize_email(email or ""))
+        if not normalized_email:
+            raise ValueError(FieldMessage.REQUIRED_EMAIL)
+
+        normalized_full_name = clean_full_name(full_name or "")
+        if not normalized_full_name:
+            raise ValueError(FieldMessage.REQUIRED_FULL_NAME)
+        
+        
+
+        user = self.model(
+            email=self.normalize_email,
+            full_name=self.normalize_name,
+            **extra_fields
+        )
+        if password is None:
+            user.set_unusable_password()
+        else:
+            user.set_password(password)
+        user.full_clean(exclude=["password"])
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(
+        self,
+        email: str,
+        full_name: str,
+        password: str | None = None,
+        **extra_fields: Any,
+    ) -> "User":
+        """Create and persist a superuser, failing closed on conflicting flags."""
+
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("is_verified", True)
+        extra_fields.setdefault("is_active", True)
+
+        
+
+        if not extra_fields.get("is_staff"):
+            raise ValueError(_("Superuser must have is_staff=True."))
+        if not extra_fields.get("is_superuser"):
+            raise ValueError(_("Superuser must have is_superuser=True."))
+        if extra_fields.get("is_active") is not True:
+            raise ValueError(_("Superuser must have is_active=True."))
+
+
+        requested_role = extra_fields.get("role")
+        if requested_role not in (Role.ADMIN, None):
+            raise ValueError(
+                _("Superuser cannot be created with role '%(role)s'.")
+                % {"role": requested_role}
+            )
+        extra_fields["role"] = Role.ADMIN
+
+
+        
+
+        return self.create_user(email, full_name, password, **extra_fields)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -94,6 +171,26 @@ class User(AbstractBaseUser, PermissionsMixin):
     def __str__(self) -> str:
         return self.email
 
+
+    def clean(self) -> None:
+        super().clean()
+        if self.email:
+            self.email = clean_email(self.email)
+        if self.full_name:
+            self.full_name =clean_full_name(self.full_name or "")
+        if self.is_superuser and self.role != Role.ADMIN:
+            raise ValidationError(
+                {"role": _("Superusers must have the ADMIN role.")}
+            )
+
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.is_superuser and self.role != Role.ADMIN:
+            raise ValidationError(
+                {"role": _("Superusers must have the ADMIN role.")}
+            )
+        super().save(*args, **kwargs)
+
     @property
     def is_customer(self) -> bool:
         return self.role == Role.CUSTOMER
@@ -105,5 +202,6 @@ class User(AbstractBaseUser, PermissionsMixin):
     @property
     def short_name(self) -> str:
         """Return first word of full name, fall back to email."""
-        return self.full_name.split()[0] if self.full_name else self.email
+        parts = self.full_name.split() if self.full_name else []
+        return parts[0] if parts else self.email
 

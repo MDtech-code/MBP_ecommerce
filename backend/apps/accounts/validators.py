@@ -17,6 +17,9 @@ def clean_email(email: str) -> str:
     """Return the canonical form of an email. Does not validate."""
     return email.lower().strip()
 
+def clean_full_name(full_name:str)->str:
+    return " ".join((full_name or "").strip().split())
+
 def validate_email_format(email: str) -> str:
     """
     Responsibilities:
