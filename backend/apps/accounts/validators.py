@@ -14,7 +14,6 @@ from apps.core.error_codes import ErrorCode
 
 
 def clean_email(email: str) -> str:
-    """Return the canonical form of an email. Does not validate."""
     return email.lower().strip()
 
 def clean_full_name(full_name:str)->str:
