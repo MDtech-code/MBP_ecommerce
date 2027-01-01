@@ -49,8 +49,8 @@ class UserManager(BaseUserManager):
         
 
         user = self.model(
-            email=self.normalize_email,
-            full_name=self.normalize_name,
+            email=normalized_email,
+            full_name=normalized_full_name,
             **extra_fields
         )
         if password is None:
