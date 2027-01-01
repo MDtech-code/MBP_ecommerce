@@ -160,6 +160,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             models.CheckConstraint(
                 condition=Q(is_superuser=False) | Q(role=Role.ADMIN),
                 name="user_superuser_is_admin",
+                violation_error_message=_("Superusers must have the ADMIN role."),
             ),
             models.CheckConstraint(
                 condition=Q(role__in=Role.values),
@@ -185,10 +186,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             self.email = clean_email(self.email)
         if self.full_name:
             self.full_name =clean_full_name(self.full_name or "")
-        if self.is_superuser and self.role != Role.ADMIN:
-            raise ValidationError(
-                {"role": _("Superusers must have the ADMIN role.")}
-            )
+
 
 
     
