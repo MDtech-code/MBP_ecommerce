@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from django.db import models
@@ -25,7 +24,6 @@ from apps.core.field_messages import FieldMessage
 
 
 
-logger = logging.getLogger(__name__)
 
 
 
@@ -116,7 +114,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     
     email = models.EmailField(_("email address"),unique=True)
     full_name = models.CharField(_("full name"),max_length=255)
-    role = models.CharField(_("role"),max_length=2,choices=Role.choices,default=Role.CUSTOMER,)
+    role = models.CharField(_("role"),max_length=2,choices=Role.choices,default=Role.CUSTOMER)
     is_active = models.BooleanField(
         _("active"),
         default=True,
