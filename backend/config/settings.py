@@ -3,29 +3,29 @@ import environ
 env=environ.Env()
 
 
-#!________ django project directory path and read .env file 
+#________ django project directory path and read .env file 
 BASE_DIR = Path(__file__).resolve().parent.parent
 environ.Env.read_env(BASE_DIR / ".env")
 
-#! Required by Django (consumes externally)
+# Required by Django (consumes externally)
 from .logging import LOGGING, LOGGING_CONFIG
 
 
-#! ─── Core ────────────────────────────────────────────
+# ─── Core ────────────────────────────────────────────
 SECRET_KEY = env('SECRET_KEY')
 DEBUG = env.bool('DEBUG',default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost"])
 SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE',default=False)
-#! ─── CSRF ─────────────────────────────────────────────
+# ─── CSRF ─────────────────────────────────────────────
 CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE',default=False)
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
-#! ─── CORS ─────────────────────────────────────────────
+# ─── CORS ─────────────────────────────────────────────
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=['https://localhost:5173'])
 CORS_ALLOW_CREDENTIALS=env.bool('CORS_ALLOW_CREDENTIALS',default=False)
 
 
 
-#! ______ Django-debug tool bar config _________________________
+# ______ Django-debug tool bar config _________________________
 
 INTERNAL_IPS=env.list("INTERNAL_IPS",default=['127.0.0.1','localhost'])
 
@@ -40,7 +40,7 @@ except Exception:
 
 
 
-#! ─── Apps ────────────────────────────────────────────
+# ─── Apps ────────────────────────────────────────────
 
 
 DJANGO_APPS = [
@@ -82,7 +82,7 @@ THIRD_PARTY_APPS = [
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + PROJECT_APPS
 
-#! ─── middleware  ──────────────────────────────
+# ─── middleware  ──────────────────────────────
 MIDDLEWARE = [
     # Third‑party / cross‑origin
     'corsheaders.middleware.CorsMiddleware',
@@ -109,12 +109,12 @@ MIDDLEWARE = [
 
    
 ]
-#! ─── Debug Toolbar guard ──────────────────────────────
+# ─── Debug Toolbar guard ──────────────────────────────
 if DEBUG:
     MIDDLEWARE.append('debug_toolbar.middleware.DebugToolbarMiddleware')
 
 
-#! ─── Templates (admin only) ───────────────────────────
+# ─── Templates (admin only) ───────────────────────────
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
@@ -135,7 +135,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 
-#! ─── Database ─────────────────────────────────────────
+# ─── Database ─────────────────────────────────────────
 
 DATABASES = {
     "default": {
@@ -150,7 +150,7 @@ DATABASES = {
 }
 
 
-#! ─── Auth & Password ──────────────────────────────────
+# ─── Auth & Password ──────────────────────────────────
 PASSWORD_MIN_LENGTH = 8
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -168,7 +168,7 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
-#! ─── DRF ─────────────────────────────────────────────
+# ─── DRF ─────────────────────────────────────────────
 REST_FRAMEWORK = {
     # Auto-generates OpenAPI schema (used by drf-spectacular for API docs)
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -195,10 +195,10 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': { 
         'anon': '1000/hour',
         'user': '1000/hour',
-        "register_email": "3/day",
-        "resend_verification": "3/hour",
-        "login_email": "5/hour",
-        "password_reset_email": "3/hour",
+        "register_email": "3000/day",
+        "resend_verification": "3000/hour",
+        "login_email": "5000/hour",
+        "password_reset_email": "3000/hour",
     },
     "NUM_PROXIES": 1,
     "EXCEPTION_HANDLER": "apps.core.api.exceptions.custom_exception_handler",
@@ -211,7 +211,7 @@ GRAPHENE = {
 
 
 
-#! ─── JWT ──────────────────────────────────────────────
+# ─── JWT ──────────────────────────────────────────────
 from datetime import timedelta
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=59),
@@ -221,19 +221,19 @@ SIMPLE_JWT = {
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
-#! ─── Google credential  ──────────────────────────────────────────────
+# ─── Google credential  ──────────────────────────────────────────────
 GOOGLE_CLIENT_ID     = env("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET")
 GOOGLE_REDIRECT_URI=env("GOOGLE_REDIRECT_URI")
-#! ─── facebook credential  ──────────────────────────────────────────────
+# ─── facebook credential  ──────────────────────────────────────────────
 FACEBOOK_APP_ID     = env("FACEBOOK_APP_ID")
 FACEBOOK_APP_SECRET = env("FACEBOOK_APP_SECRET")
-#! ── Courier Webhook Secrets ────────────────────────────────────────────────
+# ── Courier Webhook Secrets ────────────────────────────────────────────────
 POSTEX_WEBHOOK_SECRET  = env("POSTEX_WEBHOOK_SECRET",  default="")
 TCS_WEBHOOK_SECRET     = env("TCS_WEBHOOK_SECRET",     default="")
 LEOPARDS_WEBHOOK_SECRET = env("LEOPARDS_WEBHOOK_SECRET", default="")
 
-#! ── Courier Outbound API Credentials ──────────────────────────────────────
+# ── Courier Outbound API Credentials ──────────────────────────────────────
 
 
 POSTEX_API_KEY      = env("POSTEX_API_KEY",      default="")
@@ -264,7 +264,7 @@ PAYMENT_WEBHOOK_BASE_URL = env("PAYMENT_WEBHOOK_BASE_URL", default="")
 
 
 
-#! ─── Internationalisation ─────────────────────────────
+# ─── Internationalisation ─────────────────────────────
 
 LANGUAGE_CODE = 'en-us'
 
@@ -280,7 +280,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 
 
-#! ─── Static & Media ───────────────────────────────────
+# ─── Static & Media ───────────────────────────────────
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
@@ -303,7 +303,7 @@ STORAGES = {
 
 
 
-#! ─── Redis Cache ──────────────────────────────────────
+# ─── Redis Cache ──────────────────────────────────────
 CACHES = {
     # L2 — Redis (shared, persistent across processes)
     'default': {
@@ -325,7 +325,7 @@ CACHES = {
     }
 }
 
-#! ─── Celery ───────────────────────────────────────────
+# ─── Celery ───────────────────────────────────────────
 CELERY_BROKER_URL = env('REDIS_URL', default='redis://127.0.0.1:6380/0')
 CELERY_RESULT_BACKEND = env('REDIS_URL', default='redis://127.0.0.1:6380/0')
 
@@ -340,7 +340,7 @@ CELERY_TIMEZONE = 'Asia/Karachi'
 
 
 # ─── Email Service Configuration ──────────────────────────────────────────
-#! this line of help to configore the default base email request sending 
+# this line of help to configore the default base email request sending 
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST =env('EMAIL_HOST', default='smtp.gmail.com')
 EMAIL_PORT =env.int('EMAIL_PORT', default=587)
@@ -353,7 +353,7 @@ SUPPORT_EMAIL = "support@bikexpress.com"
 FRONTEND_URL = env('FRONTEND_URL', default='https://localhost:5173')
 
 
-#! ─── Sentry ────────────────────────────────────────────
+# ─── Sentry ────────────────────────────────────────────
 import logging
 
 import sentry_sdk
