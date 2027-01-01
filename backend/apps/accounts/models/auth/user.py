@@ -11,7 +11,6 @@ from django.db.models.functions import Lower
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.contrib.auth.base_user import BaseUserManager
 
-from django.core.exceptions import ValidationError
 
 
 from django.utils import timezone
