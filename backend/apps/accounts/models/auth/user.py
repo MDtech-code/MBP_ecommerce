@@ -6,11 +6,14 @@ import logging
 from typing import Any
 
 from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
 
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.contrib.auth.base_user import BaseUserManager
 
 from django.core.exceptions import ValidationError
+
 
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -53,10 +56,7 @@ class UserManager(BaseUserManager):
             full_name=normalized_full_name,
             **extra_fields
         )
-        if password is None:
-            user.set_unusable_password()
-        else:
-            user.set_password(password)
+        user.set_password(password)
         user.full_clean(exclude=["password"])
         user.save(using=self._db)
         return user
@@ -166,6 +166,24 @@ class User(AbstractBaseUser, PermissionsMixin):
         indexes = [
             models.Index(fields=["role"],       name="accounts_user_role_idx"),
             models.Index(fields=["last_login"], name="accounts_user_last_login_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(is_superuser=False) | Q(role=Role.ADMIN),
+                name="user_superuser_is_admin",
+            ),
+            models.CheckConstraint(
+                condition=Q(role__in=Role.values),
+                name="user_role_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(email=Lower("email")),
+                name="user_email_lowercase",
+            ),
+            models.CheckConstraint(
+                condition=~Q(email="") & ~Q(full_name=""),
+                name="user_required_not_empty",
+            ),
         ]
 
     def __str__(self) -> str:
