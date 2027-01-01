@@ -31,7 +31,30 @@ logger = logging.getLogger(__name__)
 
 
 class UserManager(BaseUserManager):
-    """Custom manager for ``User`` using email as the login identifier."""
+    """Custom manager for User using email as the login identifier."""
+
+    def get_by_natural_key(self, email):
+        return self.get(email=clean_email(email))
+
+    def _create_user(self, email, full_name, password, **extra_fields):
+
+        normalized_email = clean_email(self.normalize_email(email))
+        if not normalized_email:
+            raise ValueError(FieldMessage.REQUIRED_EMAIL)
+
+        normalized_full_name = clean_full_name(full_name)
+        if not normalized_full_name:
+            raise ValueError(FieldMessage.REQUIRED_FULL_NAME)
+
+        user = self.model(
+            email=normalized_email,
+            full_name=normalized_full_name,
+            **extra_fields,
+        )
+        user.set_password(password)
+        user.full_clean(exclude=["password"])
+        user.save(using=self._db)
+        return user
     
     def create_user(
         self,
@@ -41,25 +64,13 @@ class UserManager(BaseUserManager):
         **extra_fields: Any,
     ) -> "User":
 
-        normalized_email = clean_email(self.normalize_email(email or ""))
-        if not normalized_email:
-            raise ValueError(FieldMessage.REQUIRED_EMAIL)
-
-        normalized_full_name = clean_full_name(full_name or "")
-        if not normalized_full_name:
-            raise ValueError(FieldMessage.REQUIRED_FULL_NAME)
-        
-        
-
-        user = self.model(
-            email=normalized_email,
-            full_name=normalized_full_name,
-            **extra_fields
-        )
-        user.set_password(password)
-        user.full_clean(exclude=["password"])
-        user.save(using=self._db)
-        return user
+        if (
+            extra_fields.get("is_staff")
+            or extra_fields.get("is_superuser")
+            or extra_fields.get("role") == Role.ADMIN
+        ):
+            raise ValueError("create_user() cannot create staff or admin users.")
+        return self._create_user(email, full_name, password, **extra_fields)
 
     def create_superuser(
         self,
@@ -96,12 +107,9 @@ class UserManager(BaseUserManager):
 
         
 
-        return self.create_user(email, full_name, password, **extra_fields)
+        return self._create_user(email, full_name, password, **extra_fields)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-#! USER (AUTH CORE)
-# ─────────────────────────────────────────────────────────────────────────────
 
 class User(AbstractBaseUser, PermissionsMixin):
     """
@@ -202,12 +210,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             )
 
 
-    def save(self, *args: Any, **kwargs: Any) -> None:
-        if self.is_superuser and self.role != Role.ADMIN:
-            raise ValidationError(
-                {"role": _("Superusers must have the ADMIN role.")}
-            )
-        super().save(*args, **kwargs)
+    
 
     @property
     def is_customer(self) -> bool:
