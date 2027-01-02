@@ -22,7 +22,7 @@ from apps.accounts.services._account_creation import create_account_relations
 from apps.accounts.validators import clean_email,clean_full_name
 
 from apps.core.error_codes import ErrorCode
-from apps.core.exceptions import DomainError, ConflictError
+from apps.core.exceptions import DomainError, ConflictError,InternalServerError
 
 
 
@@ -96,13 +96,10 @@ def register_user(
     except DomainError:
         raise
 
-    except Exception:
-        logger.exception(
-            "Unexpected error during registration transaction — "
-            "all changes rolled back.",
-            extra=log_context,
+    except Exception as exc:
+        raise InternalServerError.from_exception(
+            exc, internal={"operation": "register_user", **log_context}
         )
-        raise
 
     # ── Phase 2: dispatch email  ────────────────────────
     _dispatch_verification_email(

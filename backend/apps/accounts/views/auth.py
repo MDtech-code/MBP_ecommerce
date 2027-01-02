@@ -13,7 +13,6 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.core.api.views import BaseAPIView
-from apps.core.error_codes import ErrorCode
 from apps.core.exceptions import InternalServerError
 from apps.core.permissions import IsNotAuthenticated
 from apps.core.throttles import CustomAnonRateThrottle
@@ -202,14 +201,11 @@ class TokenRefreshView(BaseAPIView):
             message=_("Token refreshed successfully."),
         )
 
-        # Rotation is an all-or-error service operation: never report success
-        # or clear the cookie if the service did not produce the replacement.
+        
         if result["rotation_enabled"]:
             new_refresh = result["new_refresh"]
             if new_refresh is None:
-                raise InternalServerError(
-                    "An unexpected error occurred. Please try again later.",
-                    code=ErrorCode.SERVER_ERROR,
+                raise InternalServerError.from_exception(
                     internal={"operation": "refresh_token_response"},
                 )
             attach_refresh_cookie(response, new_refresh, remember_me=result["remember_me"])

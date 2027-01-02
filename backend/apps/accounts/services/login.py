@@ -109,11 +109,9 @@ def login_user(
     try:
         session = issue_auth_session(user=user,remember_me=remember_me)
     except Exception as exc:
-        raise InternalServerError(
-            "An unexpected error occurred. Please try again later.",
-            code=ErrorCode.SERVER_ERROR,
-            internal={"operation": "issue_auth_session", "user_id": user.id},
-        ) from exc
+        raise InternalServerError.from_exception(
+            exc, internal={"operation": "issue_auth_session", "user_id": user.id}
+        )
 
     logger.info(
         "User logged in successfully",

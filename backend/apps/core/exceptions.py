@@ -38,14 +38,15 @@ class BaseAppError(Exception):
     @classmethod
     def from_exception(
         cls,
-        exc: Exception,
+        exc: Exception | None = None ,
         *,
         internal: dict[str, Any] | None = None,
     ) -> "BaseAppError":
         """Wrap an unexpected exception as this app error, preserving the cause."""
         wrapped = cls(internal=internal)
-        wrapped.__cause__ = exc
-        wrapped.__suppress_context__ = True
+        if exc is not None:
+            wrapped.__cause__ = exc
+            wrapped.__suppress_context__ = True
         return wrapped
 
 

@@ -90,15 +90,9 @@ def refresh_access_token(*, refresh_token: str | None) -> dict[str, Any]:
             raise
 
         except Exception as exc:
-            
-            raise InternalServerError(
-                "An unexpected error occurred. Please try again later.",
-                code=ErrorCode.SERVER_ERROR,
-                internal={
-                    "operation": "refresh_token_rotation",
-                    **log_context,
-                },
-            ) from exc
+            raise InternalServerError.from_exception(
+            exc, internal={"operation": "refresh_token_validation"}
+        )
 
     return {
         "access": new_access,
