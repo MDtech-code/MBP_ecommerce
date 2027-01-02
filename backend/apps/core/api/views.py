@@ -23,13 +23,51 @@ from .error_formatters import (
     format_general_problem,
     format_validation_problem,
 )
-from .mixins import APIResponseMixin
 
 
-class BaseAPIView(APIResponseMixin, GenericAPIView):
+
+class BaseAPIView(GenericAPIView):
     """Base DRF view with the project's shared success/error response helpers."""
 
     permission_classes = [AllowAny]
+
+    MESSAGE_KEY: str = "message"
+    ERRORS_KEY: str = "errors"
+    DATA_KEY: str = "data"
+    SUCCESS_KEY: str = "success"
+    META_KEY: str = "meta"
+    
+    def build_response(
+        self,
+        *,
+        data: Any = None,
+        message: str | None = None,
+        errors: Any = None,
+        status_code: int = status.HTTP_200_OK,
+        meta: dict[str, Any] | None = None,
+        included: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> Response:
+            
+        payload: dict[str, Any] = {
+            self.SUCCESS_KEY: 200 <= status_code < 300,
+            self.MESSAGE_KEY: message,
+            self.DATA_KEY: data,
+            self.ERRORS_KEY: errors,
+            self.META_KEY: meta,
+        }
+        payload = self.transform_payload(payload)
+
+        response = Response(payload, status=status_code)
+
+        if included is not None:
+            payload["included"] = included
+
+        if headers:
+            for key, value in headers.items():
+                response[key] = value
+
+        return response
 
     # ── Success helpers ───────────────────────────────────────────────────────
 
