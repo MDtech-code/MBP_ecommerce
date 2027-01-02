@@ -18,7 +18,7 @@ from apps.core.exceptions import InternalServerError
 from apps.core.permissions import IsNotAuthenticated
 from apps.core.throttles import CustomAnonRateThrottle
 
-from apps.common.utils import mask_email,enumeration_safe
+from apps.common.utils import enumeration_safe
 
 from apps.accounts.utils import attach_refresh_cookie
 from apps.accounts.throttles import RegisterEmailRateThrottle, LoginEmailRateThrottle
@@ -45,10 +45,9 @@ from apps.accounts.services import (
 logger = logging.getLogger(__name__)
 
 
-#! ─── Register ──────────────────────────────────────────────────────────────────
+# ─── Register ──────────────────────────────────────────────────────────────────
 
 class RegisterView(BaseAPIView):
-
 
     permission_classes = [IsNotAuthenticated]
     throttle_classes = [CustomAnonRateThrottle, RegisterEmailRateThrottle]
@@ -75,7 +74,7 @@ class RegisterView(BaseAPIView):
 
         logger.info(
             "New user registered successfully",
-            extra={**log_context, "user_id": user.id, "email": mask_email(user.email)},
+            extra={**log_context, "user_id": user.id, "email": user.email},
         )
 
         response= self.created_response(
@@ -88,32 +87,10 @@ class RegisterView(BaseAPIView):
         return response
 
 
-#! ─── Login ─────────────────────────────────────────────────────────────────────
+# ─── Login ─────────────────────────────────────────────────────────────────────
 
 class LoginView(BaseAPIView):
-    """
-    POST /api/accounts/login/
-
-    Authenticate user and issue JWT tokens.
-
-    Token delivery:
-        Access token:  returned in response body (short-lived).
-        Refresh token: set in an HttpOnly Secure SameSite=Lax cookie
-                       scoped to /api/accounts/ so logout and refresh can use it;
-                       never accessible to JavaScript.
-
-    Permissions:
-        IsNotAuthenticated — already-authenticated users are blocked.
-
-    Success (200):
-        Returns access token + serialized user data.
-
-    Errors:
-        400 — Invalid credentials, inactive account, unverified email.
-        403 — Already authenticated.
-        500 — Unexpected token/session infrastructure failure.
-    """
-
+ 
     permission_classes = [IsNotAuthenticated]
     throttle_classes = [CustomAnonRateThrottle, LoginEmailRateThrottle]
     serializer_class = LoginSerializer
@@ -133,22 +110,15 @@ class LoginView(BaseAPIView):
         )
         if invalid is not None:
             return invalid
-
         
-
-        # Extract IP and user agent here — view owns request object.
-        # Passed as plain strings to service — service stays transport-agnostic.
         ip_address = get_client_ip(request)
         user_agent = get_user_agent(request)
-
-        # Service raises DomainError for all failure conditions.
-        # Global exception handler converts to correct response.
         result = login_user(
             email=serializer.validated_data["email"],
             password=serializer.validated_data["password"],
             ip_address=ip_address,
             user_agent=user_agent,
-            remember_me=serializer.validated_data.get("remember_me", False),
+            remember_me=serializer.validated_data.get("remember_me", False)
         )
 
         user = result["user"]
@@ -177,23 +147,10 @@ class LoginView(BaseAPIView):
         return response
 
 
-#! ─── Logout ────────────────────────────────────────────────────────────────────
+# ─── Logout ────────────────────────────────────────────────────────────────────
 
 class LogoutView(BaseAPIView):
-    """
-    POST /api/accounts/logout/
-
-    Blacklist the refresh token and clear the HttpOnly cookie.
-
-    Idempotent — always returns 200 regardless of cookie state.
-
-    Permissions:
-        IsAuthenticated — must be logged in to log out.
-
-    Success (200):
-        Cookie cleared, token blacklisted if present and valid.
-    """
-
+   
     permission_classes = [IsAuthenticated]
 
     def post(self, request: Request) -> Response:
@@ -201,13 +158,13 @@ class LogoutView(BaseAPIView):
 
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
 
-        # Service handles all token blacklist logic — never raises.
+       
         logout_user(
             refresh_token=refresh_token,
             user=request.user,
         )
 
-        # Django auth signal — HTTP context signal, belongs in view.
+        
         user_logged_out.send(
             sender=request.user.__class__,
             request=request,
@@ -228,27 +185,7 @@ class LogoutView(BaseAPIView):
 
 #! ─── Token Refresh ─────────────────────────────────────────────────────────────
 class TokenRefreshView(BaseAPIView):
-    """
-    POST /api/accounts/token/refresh/
-
-    Issue a new access token using the refresh token from the HttpOnly cookie.
-
-    Rotation behaviour (controlled by SIMPLE_JWT.ROTATE_REFRESH_TOKENS):
-        Enabled:  old token blacklisted, new one set in cookie.
-        Disabled: same token remains valid until natural expiry.
-
-    Permissions:
-        AllowAny — auth state determined by cookie itself.
-
-    Success (200):
-        Returns new access token in response body.
-
-    Errors:
-        400 — No cookie, token invalid, token expired, user deleted.
-        429 — Per-IP rate limit (meta.rateLimit carries resetAt).
-        500 — Unexpected token validation or rotation failure.
-    """
-
+    
     permission_classes = [AllowAny]
     throttle_classes   = [CustomAnonRateThrottle]
 
@@ -257,8 +194,7 @@ class TokenRefreshView(BaseAPIView):
 
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
 
-        # Service raises DomainError for all invalid states.
-        # Global exception handler converts to correct response.
+        
         result = refresh_access_token(refresh_token=refresh_token)
 
         response = self.success_response(

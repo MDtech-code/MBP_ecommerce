@@ -6,6 +6,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail
 
 from apps.accounts.validators import validate_passwords_match, validate_strong_password
+
 from apps.core.error_codes import ErrorCode
 
 

@@ -74,24 +74,11 @@ class RegisterSerializer(serializers.Serializer):
 
 
 # ─── Login Serializer ─────────────────────────────────────────────────────────
-# apps/accounts/serializers.py  (Login section — add after RegisterSerializer)
-# ─── Login ─────────────────────────────────────────────────────────────────────
 
 class LoginSerializer(serializers.Serializer):
     """
     Validate login input format only.
 
-    Responsibility:
-        Data Translation and Format Compliance ONLY.
-        Normalizes email, ensures fields are present and non-blank.
-
-        Credential checking (authenticate, is_active, is_verified)
-        is business logic — it belongs in the service layer.
-        Serializer has no knowledge of authentication outcome.
-
-    Fields:
-        email:    Normalized to lowercase + stripped.
-        password: Write-only, required.
     """
 
     email = serializers.EmailField(
