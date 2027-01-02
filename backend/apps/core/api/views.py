@@ -25,18 +25,15 @@ from .error_formatters import (
 )
 
 
-
-class BaseAPIView(GenericAPIView):
-    """Base DRF view with the project's shared success/error response helpers."""
-
-    permission_classes = [AllowAny]
+class APIResponseMixin:
+    
 
     MESSAGE_KEY: str = "message"
     ERRORS_KEY: str = "errors"
     DATA_KEY: str = "data"
     SUCCESS_KEY: str = "success"
     META_KEY: str = "meta"
-    
+
     def build_response(
         self,
         *,
@@ -48,7 +45,7 @@ class BaseAPIView(GenericAPIView):
         included: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
     ) -> Response:
-            
+        
         payload: dict[str, Any] = {
             self.SUCCESS_KEY: 200 <= status_code < 300,
             self.MESSAGE_KEY: message,
@@ -56,18 +53,34 @@ class BaseAPIView(GenericAPIView):
             self.ERRORS_KEY: errors,
             self.META_KEY: meta,
         }
-        payload = self.transform_payload(payload)
-
-        response = Response(payload, status=status_code)
 
         if included is not None:
             payload["included"] = included
+
+        payload = self.transform_payload(payload)
+        response = Response(payload, status=status_code)
+
+        
 
         if headers:
             for key, value in headers.items():
                 response[key] = value
 
         return response
+
+    def transform_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
+        
+        return payload
+
+
+
+
+class BaseAPIView(APIResponseMixin,GenericAPIView):
+    """Base DRF view with the project's shared success/error response helpers."""
+
+    permission_classes = [AllowAny]
+
+   
 
     # ── Success helpers ───────────────────────────────────────────────────────
 
