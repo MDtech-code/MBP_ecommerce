@@ -35,6 +35,19 @@ class BaseAppError(Exception):
         self.internal = internal
         self.notify = self.default_notify if notify is None else notify
 
+    @classmethod
+    def from_exception(
+        cls,
+        exc: Exception,
+        *,
+        internal: dict[str, Any] | None = None,
+    ) -> "BaseAppError":
+        """Wrap an unexpected exception as this app error, preserving the cause."""
+        wrapped = cls(internal=internal)
+        wrapped.__cause__ = exc
+        wrapped.__suppress_context__ = True
+        return wrapped
+
 
 class DomainError(BaseAppError):
     category = "domain"
