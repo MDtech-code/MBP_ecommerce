@@ -19,8 +19,8 @@ from apps.core.permissions import IsNotAuthenticated
 from apps.core.throttles import CustomAnonRateThrottle
 
 from apps.common.utils import mask_email,enumeration_safe
-from apps.accounts.utils import attach_refresh_cookie
 
+from apps.accounts.utils import attach_refresh_cookie
 from apps.accounts.throttles import RegisterEmailRateThrottle, LoginEmailRateThrottle
 from apps.accounts.utils import (
     REFRESH_COOKIE_NAME,
@@ -70,8 +70,7 @@ class RegisterView(BaseAPIView):
             return invalid
 
 
-        # Let BaseAppError subclasses reach the configured global handler so
-        # status, problem formatting, logging, monitoring, and metadata use one path.
+        
         user = register_user(**serializer.validated_data)
 
         logger.info(

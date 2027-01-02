@@ -1,35 +1,29 @@
 # apps/accounts/serializers/auth.py
-#
-# Reviewed auth serializers: Register · Login.
-# Moved verbatim from the old apps/accounts/serializers.py — dead code,
-# comments and formatting are intentionally left untouched.
+
 from __future__ import annotations
 
 import logging
 
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.utils.translation import gettext_lazy as _
-from rest_framework.exceptions import ErrorDetail
-from rest_framework import serializers
-from apps.accounts.validators import clean_email
-from apps.core.error_codes import ErrorCode
+
 from django.conf import settings
+from django.utils.translation import gettext_lazy as _
+
+from rest_framework import serializers
+
 from apps.accounts.models import User
-from .password_checks  import check_password_confirmation,check_password_strength
+from apps.accounts.validators import (validate_email_format,validate_full_name,validate_strong_password,clean_email)
+
+
 from apps.core.field_messages import FieldMessage
 
-from apps.accounts.validators import (
-    validate_email_format,
-    validate_full_name,
-    validate_passwords_match,
-    validate_strong_password,
-)
+from .password_checks  import check_password_confirmation,check_password_strength
+
 
 
 logger = logging.getLogger(__name__)
 
 
-#! ─── Registration Serializer ──────────────────────────────────────────────────
+# ─── Registration Serializer ──────────────────────────────────────────────────
 
 class RegisterSerializer(serializers.Serializer):
     """
@@ -74,7 +68,6 @@ class RegisterSerializer(serializers.Serializer):
         return validate_strong_password(value)
 
     def validate(self, attrs: dict) -> dict:
-        # Similarity check needs the email, which is only available here.
         check_password_strength(attrs["password"], user=User(email=attrs["email"]))
         return check_password_confirmation(attrs)
        

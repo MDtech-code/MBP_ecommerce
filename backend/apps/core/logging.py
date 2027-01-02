@@ -6,9 +6,11 @@ import re
 from contextvars import ContextVar, Token
 from numbers import Number
 from typing import Any
+from apps.common.utils.email_utils import mask_email
 
 REDACTED = "[REDACTED]"
 CARD_REDACTED = "[CARD REDACTED]"
+
 
 _SENSITIVE_KEYS = frozenset({
     "password", "passwd", "pwd", "key", "token", "access_token",
@@ -75,6 +77,11 @@ _KEY_VALUE_RE = re.compile(
 _CARD_RE = re.compile(r"(?<!\d)(?:\d[ -]*?){12,18}\d(?!\d)")
 
 
+_EMAIL_RE = re.compile(
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+)
+
+
 def _normalize_key(key: Any) -> str:
     text = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", str(key))
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
@@ -137,6 +144,7 @@ def redact_text(value: Any) -> str:
     text = _AUTHORIZATION_RE.sub(_redact_authorization, text)
     text = _KEY_VALUE_RE.sub(_redact_key_value, text)
     text = _BEARER_RE.sub(_redact_bearer, text)
+    text = _EMAIL_RE.sub(lambda m: mask_email(m.group(0)), text)
     return _CARD_RE.sub(_redact_card, text)
 
 
@@ -147,6 +155,8 @@ def redact_value(
     _seen: set[int] | None = None,
 ) -> Any:
     """Recursively redact structured values while preserving safe metadata."""
+    if str(key).lower() == "email" and isinstance(value, str):
+        return mask_email(value)
     if key is not None and _is_sensitive_key(key):
         return REDACTED
 
