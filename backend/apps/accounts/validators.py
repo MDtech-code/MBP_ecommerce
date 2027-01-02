@@ -13,8 +13,8 @@ from apps.core.error_codes import ErrorCode
 
 
 
-def clean_email(email: str) -> str:
-    return email.lower().strip()
+def clean_email(email: str | None) -> str:
+    return (email or "").lower().strip()
 
 def clean_full_name(full_name:str)->str:
     return " ".join((full_name or "").strip().split())

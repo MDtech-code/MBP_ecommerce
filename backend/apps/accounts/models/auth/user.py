@@ -186,10 +186,6 @@ class User(AbstractBaseUser, PermissionsMixin):
         if self.full_name:
             self.full_name =clean_full_name(self.full_name or "")
 
-
-
-    
-
     @property
     def is_customer(self) -> bool:
         return self.role == Role.CUSTOMER
